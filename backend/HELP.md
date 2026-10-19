@@ -1,18 +1,13 @@
-# Getting Started
+# Deployment Documentation
 
-### Reference Documentation
+### Environment Variables
+DB_PATH
+/home/site/wwwroot/db/apidb
 
-For further reference, please consider the following sections:
+STORAGE_UPLOAD_DIR
+/home/site/wwwroot/springboard-uploads
 
-* [Official Apache Maven documentation](https://maven.apache.org/guides/index.html)
-* [Spring Boot Maven Plugin Reference Guide](https://docs.spring.io/spring-boot/4.1.0/maven-plugin)
-* [Create an OCI image](https://docs.spring.io/spring-boot/4.1.0/maven-plugin/build-image.html)
 
-### Maven Parent overrides
+az webapp deploy 
 
-Due to Maven's design, elements are inherited from the parent POM to the project POM.
-While most of the inheritance is fine, it also inherits unwanted elements like `<license>` and `<developers>` from the
-parent.
-To prevent this, the project POM contains empty overrides for these elements.
-If you manually switch to a different parent and actually want the inheritance, you need to remove those overrides.
-
+az webapp deploy --resource-group rg1 --name testjava --src-path ./target/springboard-api-backend-1.0.0.jar --type jar

@@ -37,3 +37,8 @@ ehthumbs.db
 Thumbs.db
 
 
+deployment/azure/infrastructure/terraform/.terraform/
+deployment/azure/infrastructure/terraform/.terraform.lock.hcl
+deployment/azure/infrastructure/terraform/terraform.tfstate
+deployment/azure/infrastructure/terraform/terraform.tfstate.backup
+deployment/azure/infrastructure/terraform/tfplan

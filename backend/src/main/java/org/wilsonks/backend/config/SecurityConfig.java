@@ -71,18 +71,9 @@ public class SecurityConfig {
                                 "/api/v1/employers/register",
                                 "/api/v1/employers/login",
                                 "/api/v1/employers/status",
+                                "/api/v1/taxonomy/**",
                                 "/actuator/health"
                         ).permitAll()
-
-                        // Authenticated endpoints
-                        .requestMatchers(
-                                "/api/v1/auth/email/**",
-                                "/api/v1/auth/phone/**",
-                                "/api/v1/auth/me",
-                                "/api/v1/auth/logout",
-                                "/api/v1/auth/registration/status",
-                                "/api/v1/consents"
-                        ).authenticated()
 
                         // Everything else requires authentication
                         .anyRequest().authenticated()

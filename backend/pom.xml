@@ -11,11 +11,11 @@
     </parent>
 
     <groupId>com.springboard</groupId>
-    <artifactId>springboard-backend</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <artifactId>springboard-api-backend</artifactId>
+    <version>1.0.0</version>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <jjwt.version>0.12.6</jjwt.version>
         <lombok.version>1.18.46</lombok.version>
     </properties>
@@ -78,6 +78,22 @@
     </dependencies>
     <build>
         <plugins>
+            <!-- 1. Added the Maven Compiler Plugin to process Lombok annotations -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.14.1</version>
+                <configuration>
+                    <release>25</release>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

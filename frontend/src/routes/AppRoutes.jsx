@@ -24,6 +24,7 @@ import ConfirmationPage from "../pages/registration/ConfirmationPage";
 import EmployerLoginPage from "../pages/employer/EmployerLoginPage";
 import EmployerRegistrationPage from "../pages/employer/EmployerRegistrationPage";
 import EmployerEngagementSetupPage from "../pages/employer/EmployerEngagementSetupPage";
+import EmployerLandingPage from "../pages/employer/EmployerLandingPage";
 
 import { ROUTES } from "./routePaths";
 
@@ -104,13 +105,7 @@ export default function AppRoutes() {
           element={<EmployerEngagementSetupPage />}
         />
 
-        {/* Employer workspace — coming next */}
-        {/* 
-        <Route
-          path={ROUTES.EMPLOYER}
-          element={<EmployerLandingPage />}
-        />
-        */}
+        <Route path={ROUTES.EMPLOYER} element={<EmployerLandingPage />} />
       </Route>
 
       {/* =====================================================
