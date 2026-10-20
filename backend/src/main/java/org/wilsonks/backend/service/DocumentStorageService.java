@@ -1,11 +1,5 @@
 package org.wilsonks.backend.service;
 
-import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.UUID;
-
 /*
     * This interface defines the contract for a document storage service. Implementations of this interface
     * The important design decision here is that the rest of the application doesn't know whether we're using:
@@ -17,12 +11,21 @@ import java.util.UUID;
     * This design promotes the Open/Closed Principle, one of the SOLID principles, which states that software entities should be open for extension but closed for modification.
     *
  */
+
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+
 public interface DocumentStorageService {
+
     String store(
             String candidateEmail,
             String documentName,
             MultipartFile file
     ) throws IOException;
-    void delete(String storageKey) throws IOException; // deletes the file associated with the given storage key
-    Path load(String storageKey); // returns the path to the file associated with the given storage key
+
+    void delete(String storageKey) throws IOException;
+
+    Resource load(String storageKey) throws IOException;
 }

@@ -1,23 +1,34 @@
-version: "3.8"
 
 services:
   springboot-api:
-    image: public.ecr.aws/l1s7l1v5/springboard-talent-backend:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: springboard-talent-backend:dev
     container_name: springboard-talent-api-local
     ports:
       - "8080:8080"
     environment:
-      - SPRING_PROFILES_ACTIVE=dev
-      - CORS_ALLOWED_ORIGINS=http://host.docker.internal:3000,http://localhost:3000
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_PORT: 8080
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      DB_PATH: /data/backend
+      STORAGE_UPLOAD_DIR: /data/uploads
+      STORAGE_MAX_FILE_SIZE: 20971520
+      DB_HOST: springboard-pg-dev-1.postgres.database.azure.com
+      DB_NAME: springboard
+      DB_USERNAME: postgres
+      DB_PASSWORD: $${DB_PASSWORD:$$Tania2501}
+      AZURE_STORAGE_ACCOUNT: springboarddocs1
+      AZURE_CLIENT_ID: fbd072fe-a272-4b6f-a6a8-f20db390ddaa
+    volumes:
+      - springboard-db:/data
     restart: unless-stopped
-    networks:
-      - springboard-network
     logging:
-      driver: "json-file"
+      driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
 
-networks:
-  springboard-network:
-    driver: bridge
+volumes:
+  springboard-db:

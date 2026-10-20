@@ -2,14 +2,21 @@ package org.wilsonks.backend.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+
+import java.io.FileNotFoundException;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.*;
 import java.util.Locale;
 
+@Profile("!azure")
 @Service
 @Slf4j
 public class LocalDocumentStorageService implements DocumentStorageService {
@@ -73,14 +80,17 @@ public class LocalDocumentStorageService implements DocumentStorageService {
     }
 
     @Override
-    public Path load(String storageKey) {
-
+    public Resource load(String storageKey) throws IOException {
         Path target = rootDirectory.resolve(storageKey).normalize();
 
         if (!target.startsWith(rootDirectory)) {
             throw new IllegalArgumentException("Invalid storage path");
         }
 
-        return target;
+        if (!Files.isRegularFile(target)) {
+            throw new FileNotFoundException("Document not found");
+        }
+
+        return new FileSystemResource(target);
     }
 }

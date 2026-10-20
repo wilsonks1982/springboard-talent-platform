@@ -42,7 +42,7 @@ module.exports = {
       "process.env.REACT_APP_API_BASE_URL": JSON.stringify(
         envVars.REACT_APP_API_BASE_URL ||
           process.env.REACT_APP_API_BASE_URL ||
-          "http://localhost:8080/api/v1",
+          "https://springboard-api-dev.politefield-7e2ebac8.centralindia.azurecontainerapps.io/api/v1",
       ),
       "process.env.REACT_APP_ENV": JSON.stringify(
         process.env.NODE_ENV || "development",

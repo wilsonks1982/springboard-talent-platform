@@ -11,14 +11,11 @@ import org.wilsonks.backend.domain.CandidateDocument;
 import org.wilsonks.backend.dto.CandidateDocumentResponse;
 import org.wilsonks.backend.service.CandidateDocumentService;
 
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.wilsonks.backend.service.DocumentStorageService;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.UUID;
 
 @RestController
@@ -40,17 +37,20 @@ public class CandidateDocumentController {
     }
 
     @GetMapping
-    public ResponseEntity<Resource> downloadResume(Authentication authentication) {
+    public ResponseEntity<Resource> downloadResume(Authentication authentication) throws IOException {
 
         UUID userId = UUID.fromString(authentication.getName());
 
         CandidateDocument document = documentService.getResume(userId);
 
-        Path path = storageService.load(document.getStorageKey());
+        Resource resource = storageService.load(document.getStorageKey());
 
-        Resource resource = new FileSystemResource(path);
-
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Resume.pdf\"").body(resource);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"Resume.pdf\"")
+                .body(resource);
     }
 
     @DeleteMapping
