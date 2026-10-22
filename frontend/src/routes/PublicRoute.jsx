@@ -19,7 +19,7 @@ export default function PublicRoute() {
    * into the candidate application.
    */
   if (user?.role === "COMPANY") {
-    return <Navigate to={ROUTES.EMPLOYER_SETUP_ENGAGEMENT} replace />;
+    return <Navigate to={ROUTES.EMPLOYER} replace />;
   }
 
   /*

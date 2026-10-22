@@ -64,10 +64,22 @@ export default function EmployerLoginPage() {
         password,
       });
 
+      const data = response.data;
+      const user = data.userResponse ?? data.user;
+
+      if (!data.accessToken || !user) {
+        throw new Error("Invalid login response from server.");
+      }
+
+      if (user.role !== "COMPANY") {
+        setError("This account does not have employer access.");
+        return;
+      }
+
       dispatch(
         setAuth({
-          accessToken: response.data.accessToken,
-          user: response.data.user,
+          accessToken: data.accessToken,
+          user,
         }),
       );
 
@@ -75,6 +87,7 @@ export default function EmployerLoginPage() {
     } catch (e) {
       setError(
         e.response?.data?.message ||
+          e.message ||
           "Unable to sign in. Please check your email and password.",
       );
     } finally {
