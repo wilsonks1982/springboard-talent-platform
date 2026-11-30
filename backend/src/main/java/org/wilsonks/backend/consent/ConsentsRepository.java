@@ -1,9 +1,7 @@
-package org.wilsonks.backend.repository;
+package org.wilsonks.backend.consent;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
-import org.wilsonks.backend.domain.Consent;
-import org.wilsonks.backend.domain.enums.ConsentType;
 
 import java.util.UUID;
 

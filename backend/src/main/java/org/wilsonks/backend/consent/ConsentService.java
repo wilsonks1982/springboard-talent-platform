@@ -1,15 +1,10 @@
-package org.wilsonks.backend.service;
+package org.wilsonks.backend.consent;
 
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.wilsonks.backend.domain.Consent;
 import org.wilsonks.backend.domain.User;
-import org.wilsonks.backend.domain.enums.ConsentType;
-import org.wilsonks.backend.dto.ConsentDocument;
-import org.wilsonks.backend.dto.ConsentRequest;
-import org.wilsonks.backend.repository.ConsentsRepository;
 import org.wilsonks.backend.repository.UsersRepository;
 
 import java.util.*;

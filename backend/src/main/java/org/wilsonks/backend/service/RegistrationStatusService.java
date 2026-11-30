@@ -1,6 +1,7 @@
 package org.wilsonks.backend.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.wilsonks.backend.consent.ConsentService;
 import org.wilsonks.backend.domain.User;
 import org.wilsonks.backend.dto.RegistrationStatusResponse;
 

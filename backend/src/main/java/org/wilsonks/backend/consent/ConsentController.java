@@ -1,12 +1,9 @@
-package org.wilsonks.backend.controller;
+package org.wilsonks.backend.consent;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import org.wilsonks.backend.dto.ConsentDocument;
-import org.wilsonks.backend.dto.ConsentRequest;
-import org.wilsonks.backend.service.ConsentService;
 
 import java.util.*;
 
@@ -17,6 +14,11 @@ public class ConsentController {
 
     public ConsentController(ConsentService s){
         service=s;
+    }
+
+    @GetMapping("/version")
+    public String getVersion() {
+        return "1.0";
     }
 
     @GetMapping("/current")

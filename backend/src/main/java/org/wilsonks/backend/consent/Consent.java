@@ -1,9 +1,9 @@
-package org.wilsonks.backend.domain;
+package org.wilsonks.backend.consent;
 
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
-import org.wilsonks.backend.domain.enums.ConsentType;
+import org.wilsonks.backend.domain.User;
 
 import java.time.Instant;
 import java.util.UUID;

@@ -1,6 +1,4 @@
-package org.wilsonks.backend.dto;
-
-import org.wilsonks.backend.domain.enums.ConsentType;
+package org.wilsonks.backend.consent;
 
 public record ConsentDocument(
         ConsentType documentType,

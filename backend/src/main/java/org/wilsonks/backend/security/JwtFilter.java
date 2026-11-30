@@ -26,10 +26,8 @@ public class JwtFilter extends OncePerRequestFilter {
 
         String uri = request.getRequestURI(); // Log the request URI for debugging
         String method = request.getMethod(); // Log the request method for debugging
-        log.debug("Processing request URI: {}, method: {} ", uri, method);
 
         if("OPTIONS".equalsIgnoreCase(method) || isPublicEndpoint(uri) || CorsUtils.isPreFlightRequest(request)) {
-            log.info("Skipping JWT validation for public endpoint or OPTIONS request: {} {}", method, uri);
             filterChain.doFilter(request, response);
             return;
         }
@@ -71,6 +69,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 uri.contains("/auth/version") ||
                 uri.contains("/employers/version") ||
                 uri.contains("/consents/current") ||
+                uri.contains("/consents/version") ||
                 uri.contains("/actuator/health") ||
                 uri.contains("/h2-console") ||
                 uri.equals("/favicon.ico") ||

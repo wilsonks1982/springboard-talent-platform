@@ -1,4 +1,4 @@
-package org.wilsonks.backend.domain.enums;
+package org.wilsonks.backend.consent;
 
 public enum ConsentType {
     NDA,
