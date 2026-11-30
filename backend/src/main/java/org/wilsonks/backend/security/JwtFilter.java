@@ -68,6 +68,8 @@ public class JwtFilter extends OncePerRequestFilter {
         return uri.contains("/auth/register") ||
                 uri.contains("/auth/login") ||
                 uri.contains("/auth/status") ||
+                uri.contains("/auth/version") ||
+                uri.contains("/employers/version") ||
                 uri.contains("/consents/current") ||
                 uri.contains("/actuator/health") ||
                 uri.contains("/h2-console") ||

@@ -67,10 +67,12 @@ public class SecurityConfig {
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/status",
+                                "/api/v1/auth/version",
                                 "/api/v1/consents/current",
                                 "/api/v1/employers/register",
                                 "/api/v1/employers/login",
                                 "/api/v1/employers/status",
+                                "/api/v1/employers/version",
                                 "/api/v1/taxonomy/**",
                                 "/actuator/health"
                         ).permitAll()

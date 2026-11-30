@@ -24,7 +24,9 @@ public class ConsentService {
     private static final String PRIVACY = "v1.0";
 
     @Transactional
-    public void accept(UUID id, ConsentRequest consentRequest, String ip){
+    public void accept(UUID id,
+                       ConsentRequest consentRequest,
+                       String ip){
         User u=users.findById(id).orElseThrow();
         String current=consentRequest.documentType()== ConsentType.NDA?NDA:PRIVACY;
 
@@ -45,7 +47,6 @@ public class ConsentService {
     public List<ConsentDocument> current(){
         return List.of(new ConsentDocument(ConsentType.NDA,NDA,"IN",true),
                         new ConsentDocument(ConsentType.PRIVACY_POLICY,PRIVACY,"IN",true)
-
         );
     }
 

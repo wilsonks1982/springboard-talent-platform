@@ -24,6 +24,11 @@ public class AuthController {
     private final VerificationService verification;
     private final RegistrationStatusService status;
 
+    @GetMapping("/version")
+    public ResponseEntity<String> getVersion() {
+        return ResponseEntity.ok("1.0");
+    }
+
     @PostMapping("/register")
     public RegisterResponse register(@Valid @RequestBody RegisterRequest registerRequest){
         log.info("Registering user with email: {}", registerRequest.email());
