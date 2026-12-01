@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.wilsonks.backend.employer.dto.EmployerRegistrationRequest;
 import org.wilsonks.backend.employer.dto.EmployerRegistrationResponse;
 import org.wilsonks.backend.employer.service.EmployerRegistrationService;
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/v1/employers")
@@ -24,9 +25,40 @@ public class EmployerRegistrationController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<EmployerRegistrationResponse> register(@Valid @RequestBody EmployerRegistrationRequest request) {
-        EmployerRegistrationResponse response = employerRegistrationService.register(request);
+    public ResponseEntity<EmployerRegistrationResponse> register(
+            @Valid @RequestBody EmployerRegistrationRequest request,
+            HttpServletRequest servletRequest
+    ) {
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        log.info("Employer registration requested");
+
+        String clientIp = clientIp(servletRequest);
+
+        EmployerRegistrationResponse response =
+                employerRegistrationService.register(
+                        request,
+                        clientIp
+                );
+
+        log.info(
+                "Employer registered successfully. userId={}",
+                response.userId()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+    private String clientIp(HttpServletRequest request) {
+
+        String forwardedFor =
+                request.getHeader("X-Forwarded-For");
+
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            return forwardedFor.split(",")[0].trim();
+        }
+
+        return request.getRemoteAddr();
     }
 }

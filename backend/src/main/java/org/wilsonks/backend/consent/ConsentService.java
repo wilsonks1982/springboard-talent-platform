@@ -1,5 +1,5 @@
-package org.wilsonks.backend.consent;
 
+package org.wilsonks.backend.consent;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -7,49 +7,108 @@ import org.springframework.transaction.annotation.Transactional;
 import org.wilsonks.backend.domain.User;
 import org.wilsonks.backend.repository.UsersRepository;
 
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class ConsentService {
+
     private final ConsentsRepository consents;
     private final UsersRepository users;
-
-    private static final String NDA="v1.0";
-    private static final String PRIVACY = "v1.0";
+    private final AgreementService agreementService;
+    private final AgreementVersionRepository agreementVersions;
 
     @Transactional
-    public void accept(UUID id,
-                       ConsentRequest consentRequest,
-                       String ip){
-        User u=users.findById(id).orElseThrow();
-        String current=consentRequest.documentType()== ConsentType.NDA?NDA:PRIVACY;
+    public void accept(UUID id, ConsentRequest request, String ip) {
 
-        if(!current.equals(consentRequest.documentVersion()))throw new IllegalArgumentException("Unsupported consent document version.");
-        if(consents.existsByUserUserIdAndDocumentTypeAndDocumentVersion(id,consentRequest.documentType(),consentRequest.documentVersion()))return;
+        User user = users.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("User not found."));
 
-        Consent c=new Consent();
+        AgreementVersion agreement = agreementVersions
+                .findByAgreementTypeAndVersion(
+                        request.documentType(),
+                        request.documentVersion()
+                )
+                .orElse(null);
 
-        c.setUser(u);
-        c.setDocumentType(consentRequest.documentType());
-        c.setDocumentVersion(consentRequest.documentVersion());
-        c.setJurisdiction(consentRequest.jurisdiction());
-        c.setIpAddress(ip);
+        if (agreement != null) {
 
-        consents.save(c);
+            AgreementResponse current =
+                    agreementService.getCurrentAgreement(request.documentType());
+
+            if (!current.version().equals(request.documentVersion())) {
+                throw new IllegalArgumentException(
+                        "This agreement version is no longer active.");
+            }
+
+        } else {
+            validateLegacyVersion(request);
+        }
+
+        if (consents.existsByUserUserIdAndDocumentTypeAndDocumentVersion(
+                id,
+                request.documentType(),
+                request.documentVersion())) {
+            return;
+        }
+
+        Consent consent = new Consent();
+
+        consent.setUser(user);
+        consent.setDocumentType(request.documentType());
+        consent.setDocumentVersion(request.documentVersion());
+        consent.setAgreementVersion(agreement);
+        consent.setJurisdiction(request.jurisdiction());
+        consent.setIpAddress(ip);
+
+        consents.save(consent);
     }
 
-    public List<ConsentDocument> current(){
-        return List.of(new ConsentDocument(ConsentType.NDA,NDA,"IN",true),
-                        new ConsentDocument(ConsentType.PRIVACY_POLICY,PRIVACY,"IN",true)
+
+    private void validateLegacyVersion(ConsentRequest request) {
+
+        throw new IllegalArgumentException(
+                "No published agreement found for: "
+                        + request.documentType()
         );
     }
 
-    public boolean ndaConsentExists(UUID id){
-        return consents.existsByUserUserIdAndDocumentType(id,ConsentType.NDA);
+
+    @Transactional(readOnly = true)
+    public List<ConsentDocument> current() {
+
+        return List.of(
+                toConsentDocument(ConsentType.NDA),
+                toConsentDocument(ConsentType.PRIVACY_POLICY),
+                toConsentDocument(ConsentType.EMPLOYER_DATA)
+        );
     }
 
-    public boolean privacyConsentExists(UUID id){
-        return consents.existsByUserUserIdAndDocumentType(id,ConsentType.PRIVACY_POLICY);
+    private ConsentDocument toConsentDocument(ConsentType type) {
+
+        AgreementResponse agreement =
+                agreementService.getCurrentAgreement(type);
+
+        return new ConsentDocument(
+                agreement.agreementType(),
+                agreement.version(),
+                "IN",
+                true
+        );
+    }
+
+
+    @Transactional(readOnly = true)
+    public boolean ndaConsentExists(UUID id) {
+        return consents.existsByUserUserIdAndDocumentType(
+                id, ConsentType.NDA);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean privacyConsentExists(UUID id) {
+        return consents.existsByUserUserIdAndDocumentType(
+                id, ConsentType.PRIVACY_POLICY);
     }
 }

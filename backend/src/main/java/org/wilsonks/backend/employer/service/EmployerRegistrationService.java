@@ -19,6 +19,12 @@ import org.wilsonks.backend.employer.repository.EmployerMembershipRepository;
 import org.wilsonks.backend.repository.UsersRepository;
 import org.wilsonks.backend.security.JwtService;
 
+import org.wilsonks.backend.consent.AgreementResponse;
+import org.wilsonks.backend.consent.AgreementService;
+import org.wilsonks.backend.consent.ConsentRequest;
+import org.wilsonks.backend.consent.ConsentService;
+import org.wilsonks.backend.consent.ConsentType;
+
 import java.util.Locale;
 
 @Slf4j
@@ -31,10 +37,14 @@ public class EmployerRegistrationService {
     private final EmployerMembershipRepository employerMembershipRepository;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
+    private final ConsentService consentService;
+    private final AgreementService agreementService;
 
     @Transactional
-    public EmployerRegistrationResponse register(EmployerRegistrationRequest request) {
-
+    public EmployerRegistrationResponse register(
+            EmployerRegistrationRequest request,
+            String clientIp
+    ) {
         // 1. Normalize account data
         String email = request.email().trim().toLowerCase(Locale.ROOT);
 
@@ -59,6 +69,19 @@ public class EmployerRegistrationService {
         if (!request.password().matches(".*\\d.*")) {
             throw new IllegalArgumentException("Password must contain at least one number.");
         }
+
+        // Validate employer consent
+        if (!Boolean.TRUE.equals(request.dataHandlingConsent())) {
+            throw new IllegalArgumentException(
+                    "Employer data consent is required."
+            );
+        }
+
+        // Retrieve currently published employer agreement
+        AgreementResponse activeAgreement =
+                agreementService.getCurrentAgreement(
+                        ConsentType.EMPLOYER_DATA
+                );
 
         // 4. Create User
         User user = new User();
@@ -111,6 +134,19 @@ public class EmployerRegistrationService {
         membership.setActive(true);
 
         EmployerMembership savedMembership = employerMembershipRepository.save(membership);
+
+        // Record employer agreement acceptance
+        ConsentRequest consentRequest = new ConsentRequest(
+                ConsentType.EMPLOYER_DATA,
+                activeAgreement.version(),
+                "IN"
+        );
+
+        consentService.accept(
+                savedUser.getUserId(),
+                consentRequest,
+                clientIp
+        );
 
         log.info("Employer registered successfully. userId={}, companyId={}, membershipId={}", savedUser.getUserId(), savedCompany.getCompanyId(), savedMembership.getMembershipId());
 

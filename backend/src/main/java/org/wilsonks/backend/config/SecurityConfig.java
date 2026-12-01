@@ -49,7 +49,8 @@ public class SecurityConfig {
                 )
                 // Authorization
                 .authorizeHttpRequests(auth -> auth
-                        // Allow OPTIONS requests (CORS preflight)
+
+                        // Allow OPTIONS requests
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // Static resources
@@ -61,7 +62,23 @@ public class SecurityConfig {
                                 "/*.map"
                         ).permitAll()
 
-                        // Public endpoints
+                        // Agreement administration - ADMIN only
+                        .requestMatchers("/api/v1/consents/admin/**")
+                        .hasRole("ADMIN")
+
+                        // Agreement history - ADMIN only
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/consents/agreements/*/history"
+                        ).hasRole("ADMIN")
+
+                        // Current published agreements - public
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/consents/agreements/*"
+                        ).permitAll()
+
+                        // Existing public endpoints
                         .requestMatchers(
                                 "/h2-console/**",
                                 "/api/v1/auth/register",

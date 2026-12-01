@@ -1,9 +1,6 @@
 package org.wilsonks.backend.employer.dto;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import org.wilsonks.backend.employer.domain.enums.EmployerCompanyIndustry;
 import org.wilsonks.backend.employer.domain.enums.EmployerCompanySize;
 
@@ -49,7 +46,13 @@ public record EmployerRegistrationRequest(
         // Optional invitation
         @Size(max = 100,
                 message = "Invite code must not exceed 100 characters")
-        String inviteCode
+        String inviteCode,
+
+        @NotNull(message = "Employer data consent is required")
+        @AssertTrue(
+                message = "You must accept the Employer Confidentiality and Data Terms"
+        )
+        Boolean dataHandlingConsent
 
 ) {
 }
