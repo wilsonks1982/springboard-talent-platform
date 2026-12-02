@@ -1,291 +1,386 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+
 import {
   Alert,
   AlertIcon,
   Box,
   Button,
+  Checkbox,
+  Divider,
+  Drawer,
+  DrawerBody,
+  DrawerCloseButton,
+  DrawerContent,
+  DrawerHeader,
+  DrawerOverlay,
+  Heading,
   HStack,
-  Icon,
   Text,
   VStack,
 } from "@chakra-ui/react";
+
+import { ArrowRight, FileText, ShieldCheck } from "lucide-react";
+
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, CheckCircle2, FileText, ShieldCheck } from "lucide-react";
 
-import ScrollGate from "../../components/ScrollGate";
 import RegistrationLayout from "../../components/RegistrationLayout";
 
 import {
   acceptNda,
-  setNdaScrolledToEnd,
+  acceptPrivacy,
+  setNdaAccepted,
+  setPrivacyAccepted,
   setStep,
   setError,
 } from "../../store/registrationSlice";
 
-import { consentApi } from "../../api/authApi";
+import { consentApi } from "../../api/consentApi";
 
 export default function NdaPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const { ndaAccepted, ndaScrolledToEnd, error } = useSelector(
+  const { ndaAccepted, privacyAccepted, error } = useSelector(
     (s) => s.registration,
   );
 
-  const [isLoading, setIsLoading] = React.useState(false);
+  const [ndaAgreement, setNdaAgreement] = useState(null);
+  const [privacyAgreement, setPrivacyAgreement] = useState(null);
 
-  /* =========================================================
-     CONTINUE
-  ========================================================= */
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  const next = async () => {
-    if (!ndaAccepted) return;
+  const [agreementError, setAgreementError] = useState("");
 
-    setIsLoading(true);
+  const [activeAgreement, setActiveAgreement] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadAgreements = async () => {
+      try {
+        setLoading(true);
+        setAgreementError("");
+
+        const [ndaResponse, privacyResponse] = await Promise.all([
+          consentApi.getAgreement("NDA"),
+          consentApi.getAgreement("PRIVACY_POLICY"),
+        ]);
+
+        if (mounted) {
+          setNdaAgreement(ndaResponse.data);
+          setPrivacyAgreement(privacyResponse.data);
+        }
+      } catch (err) {
+        if (mounted) {
+          setAgreementError(
+            err?.response?.data?.message ||
+              "Unable to load the published agreements. Please try again.",
+          );
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadAgreements();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleContinue = async () => {
+    if (!ndaAccepted || !privacyAccepted) {
+      return;
+    }
+
+    if (!ndaAgreement || !privacyAgreement) {
+      return;
+    }
+
+    setSubmitting(true);
+    dispatch(setError(null));
 
     try {
-      dispatch(setError(null));
+      await Promise.all([
+        consentApi.accept({
+          documentType: "NDA",
+          documentVersion: ndaAgreement.version,
+          jurisdiction: "IN",
+        }),
 
-      // Accept NDA consent
-      await consentApi.accept({
-        documentType: "NDA",
-        documentVersion: "v1.0",
-        jurisdiction: "IN",
+        consentApi.accept({
+          documentType: "PRIVACY_POLICY",
+          documentVersion: privacyAgreement.version,
+          jurisdiction: "IN",
+        }),
+      ]);
+
+      dispatch(setStep("CONFIRMATION"));
+
+      navigate("/register/confirmation", {
+        replace: true,
       });
-
-      dispatch(setStep("PRIVACY"));
-      navigate("/register/privacy");
-    } catch (e) {
-      dispatch(setError(e.response?.data?.message || "Unable to accept NDA."));
+    } catch (err) {
+      dispatch(
+        setError(
+          err?.response?.data?.message ||
+            "Unable to record your consent. Please try again.",
+        ),
+      );
     } finally {
-      setIsLoading(false);
+      setSubmitting(false);
     }
   };
 
   return (
     <RegistrationLayout>
-      <VStack align="stretch" spacing={{ base: 7, md: 9 }}>
-        {/* =====================================================
-            DOCUMENT
-        ===================================================== */}
+      <VStack align="stretch" spacing={7}>
+        <Box>
+          <Text
+            fontSize="xs"
+            fontWeight="800"
+            color="accent.600"
+            letterSpacing="0.14em"
+            mb={2}
+          >
+            CANDIDATE REGISTRATION
+          </Text>
+
+          <Heading
+            fontFamily="heading"
+            fontSize={{ base: "2xl", md: "3xl" }}
+            fontWeight="500"
+            color="brand.500"
+          >
+            Review your agreements
+          </Heading>
+
+          <Text mt={2} fontSize="sm" color="taupe.600" lineHeight="1.7">
+            Please review and accept both agreements before completing your
+            registration.
+          </Text>
+        </Box>
+
+        {agreementError && (
+          <Alert status="error" borderRadius="5px">
+            <AlertIcon />
+            {agreementError}
+          </Alert>
+        )}
+
+        {error && (
+          <Alert status="error" borderRadius="5px">
+            <AlertIcon />
+            {error}
+          </Alert>
+        )}
+
+        {loading ? (
+          <Text color="taupe.600" fontSize="sm">
+            Loading published agreements...
+          </Text>
+        ) : (
+          <>
+            <AgreementCard
+              number="01"
+              agreement={ndaAgreement}
+              accepted={ndaAccepted}
+              onAccept={(checked) => dispatch(setNdaAccepted(checked))}
+              onRead={() => setActiveAgreement(ndaAgreement)}
+              checkboxText="I have read and agree to the Candidate Non-Disclosure Agreement."
+            />
+
+            <Divider borderColor="cream.300" />
+
+            <AgreementCard
+              number="02"
+              agreement={privacyAgreement}
+              accepted={privacyAccepted}
+              onAccept={(checked) => dispatch(setPrivacyAccepted(checked))}
+              onRead={() => setActiveAgreement(privacyAgreement)}
+              checkboxText="I agree to the Privacy Policy and its data-sharing terms."
+            />
+          </>
+        )}
+
+        <Drawer
+          isOpen={!!activeAgreement}
+          placement="right"
+          size="lg"
+          onClose={() => setActiveAgreement(null)}
+        >
+          <DrawerOverlay />
+
+          <DrawerContent>
+            <DrawerCloseButton />
+
+            <DrawerHeader borderBottomWidth="1px">
+              {activeAgreement?.title}
+
+              <Text fontSize="xs" color="taupe.500" fontWeight="normal" mt={1}>
+                Version {activeAgreement?.version}
+              </Text>
+            </DrawerHeader>
+
+            <DrawerBody py={6}>
+              <Text
+                fontSize="sm"
+                lineHeight="1.9"
+                whiteSpace="pre-wrap"
+                color="taupe.700"
+              >
+                {activeAgreement?.fullText}
+              </Text>
+            </DrawerBody>
+          </DrawerContent>
+        </Drawer>
+
         <Box
-          bg="white"
           border="1px solid"
           borderColor="cream.300"
-          borderRadius="6px"
-          p={{ base: 2, md: 3 }}
+          borderRadius="5px"
+          bg="cream.50"
+          p={4}
         >
-          <Box
-            bg="cream.100"
-            border="1px solid"
-            borderColor="cream.300"
-            borderRadius="4px"
-            p={1}
-          >
-            <ScrollGate
-              title="Non-Disclosure Agreement"
-              accepted={ndaAccepted}
-              onEnd={() => dispatch(setNdaScrolledToEnd(true))}
-              onAccept={() => dispatch(acceptNda())}
-            />
-          </Box>
-        </Box>
+          <HStack spacing={2} mb={2}>
+            <ShieldCheck size={17} color="green" />
 
-        {/* =====================================================
-            REVIEW GUIDANCE
-        ===================================================== */}
-        {!ndaScrolledToEnd && (
-          <Alert
-            status="info"
-            borderRadius="4px"
-            bg="cream.100"
-            border="1px solid"
-            borderColor="cream.300"
-            px={4}
-            py={3}
-          >
-            <Box
-              w="32px"
-              h="32px"
-              borderRadius="4px"
-              bg="white"
-              border="1px solid"
-              borderColor="cream.300"
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-              mr={3}
-              flexShrink={0}
-            >
-              <Icon as={FileText} boxSize="16px" color="accent.600" />
-            </Box>
-
-            <Box>
-              <Text fontWeight="700" color="charcoal.800" fontSize="sm">
-                Review the complete document
-              </Text>
-
-              <Text color="taupe.600" fontSize="xs" mt={0.5} lineHeight="1.5">
-                Scroll to the bottom of the NDA to enable acceptance.
-              </Text>
-            </Box>
-          </Alert>
-        )}
-
-        {/* =====================================================
-            READY TO ACCEPT
-        ===================================================== */}
-        {ndaScrolledToEnd && !ndaAccepted && (
-          <Alert
-            status="warning"
-            borderRadius="4px"
-            bg="accent.50"
-            border="1px solid"
-            borderColor="accent.200"
-            px={4}
-            py={3}
-          >
-            <AlertIcon color="accent.600" />
-
-            <Box>
-              <Text fontWeight="700" color="charcoal.800" fontSize="sm">
-                Ready for acceptance
-              </Text>
-
-              <Text color="taupe.600" fontSize="xs" mt={0.5} lineHeight="1.5">
-                Please check the acceptance box in the document before
-                continuing.
-              </Text>
-            </Box>
-          </Alert>
-        )}
-
-        {/* =====================================================
-            ACCEPTED
-        ===================================================== */}
-        {ndaAccepted && (
-          <Alert
-            status="success"
-            borderRadius="4px"
-            bg="success.50"
-            border="1px solid"
-            borderColor="success.200"
-            px={4}
-            py={3}
-          >
-            <Box
-              w="32px"
-              h="32px"
-              borderRadius="4px"
-              bg="white"
-              border="1px solid"
-              borderColor="success.200"
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-              mr={3}
-              flexShrink={0}
-            >
-              <Icon as={CheckCircle2} boxSize="17px" color="success.600" />
-            </Box>
-
-            <Box>
-              <Text fontWeight="700" color="success.700" fontSize="sm">
-                NDA accepted
-              </Text>
-
-              <Text color="success.600" fontSize="xs" mt={0.5} lineHeight="1.5">
-                Your acceptance has been recorded. You can continue to the
-                Privacy Policy.
-              </Text>
-            </Box>
-          </Alert>
-        )}
-
-        {/* =====================================================
-            ERROR
-        ===================================================== */}
-        {error && (
-          <Alert
-            status="error"
-            borderRadius="4px"
-            bg="error.50"
-            border="1px solid"
-            borderColor="error.200"
-            px={4}
-            py={3}
-          >
-            <AlertIcon boxSize="18px" color="error.600" />
-
-            <Box>
-              <Text fontWeight="700" color="error.700" fontSize="sm">
-                Something needs attention
-              </Text>
-
-              <Text color="error.600" fontSize="xs" mt={0.5} lineHeight="1.5">
-                {error}
-              </Text>
-            </Box>
-          </Alert>
-        )}
-
-        {/* =====================================================
-            CONTINUE
-        ===================================================== */}
-        <Box pt={1}>
-          <Button
-            width="100%"
-            size="lg"
-            height="54px"
-            isDisabled={!ndaScrolledToEnd || !ndaAccepted || isLoading}
-            isLoading={isLoading}
-            loadingText="Accepting NDA..."
-            onClick={next}
-            borderRadius="4px"
-            fontWeight="700"
-            letterSpacing="0.01em"
-            color="white"
-            bg="brand.500"
-            boxShadow="0 8px 22px rgba(96, 18, 48, 0.18)"
-            rightIcon={<ArrowRight size={18} />}
-            _hover={{
-              bg: "brand.600",
-              boxShadow: "0 11px 28px rgba(96, 18, 48, 0.24)",
-              transform: "translateY(-1px)",
-            }}
-            _active={{
-              transform: "translateY(0)",
-            }}
-            transition="all 0.2s ease"
-          >
-            Continue to Privacy Policy
-          </Button>
-
-          <HStack justify="center" spacing={2} mt={4}>
-            <Icon as={ShieldCheck} boxSize="14px" color="accent.600" />
-
-            <Text fontSize="xs" color="taupe.500" textAlign="center">
-              Your consent is securely recorded.
+            <Text fontSize="sm" fontWeight="700" color="brand.500">
+              Consent and confidentiality
             </Text>
           </HStack>
+
+          <Text fontSize="xs" color="taupe.600" lineHeight="1.7">
+            Your NDA acceptance and privacy/data-sharing consent are recorded
+            independently against their respective published agreement versions.
+          </Text>
         </Box>
 
-        {/* =====================================================
-            LEGAL NOTE
-        ===================================================== */}
-        <Text
-          fontSize="xs"
-          color="taupe.400"
-          textAlign="center"
-          lineHeight="1.6"
-          maxW="620px"
-          mx="auto"
+        <Button
+          width="100%"
+          size="lg"
+          height="54px"
+          borderRadius="4px"
+          color="white"
+          bg="brand.500"
+          rightIcon={<ArrowRight size={18} />}
+          isLoading={submitting}
+          loadingText="Recording consent..."
+          isDisabled={
+            loading ||
+            !!agreementError ||
+            !ndaAgreement ||
+            !privacyAgreement ||
+            !ndaAccepted ||
+            !privacyAccepted ||
+            submitting
+          }
+          onClick={handleContinue}
+          _hover={{ bg: "brand.600" }}
         >
-          This is a legal document. Please ensure you understand and agree to
-          all terms before continuing.
-        </Text>
+          Continue to Confirmation
+        </Button>
       </VStack>
     </RegistrationLayout>
+  );
+}
+
+function AgreementCard({
+  number,
+  agreement,
+  accepted,
+  onAccept,
+  onRead,
+  checkboxText,
+}) {
+  return (
+    <Box
+      border="1px solid"
+      borderColor="cream.300"
+      borderRadius="6px"
+      bg="white"
+      p={{ base: 4, md: 5 }}
+    >
+      <HStack align="start" spacing={3}>
+        <Box
+          w="36px"
+          h="36px"
+          flexShrink={0}
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+          bg="cream.100"
+          border="1px solid"
+          borderColor="cream.300"
+          borderRadius="4px"
+        >
+          <FileText size={17} />
+        </Box>
+
+        <Box flex="1">
+          <Text
+            fontSize="xs"
+            fontWeight="800"
+            color="accent.600"
+            letterSpacing="0.12em"
+          >
+            AGREEMENT {number}
+          </Text>
+
+          <Heading
+            as="h3"
+            fontSize="lg"
+            fontWeight="500"
+            color="brand.500"
+            mt={1}
+          >
+            {agreement?.title}
+          </Heading>
+
+          <Text fontSize="xs" color="taupe.500" mt={1}>
+            Version {agreement?.version}
+          </Text>
+        </Box>
+      </HStack>
+
+      <Text
+        mt={4}
+        fontSize="sm"
+        color="taupe.700"
+        lineHeight="1.8"
+        whiteSpace="pre-wrap"
+      >
+        {agreement?.summary}
+      </Text>
+
+      <Button
+        mt={4}
+        size="sm"
+        variant="outline"
+        borderRadius="4px"
+        onClick={onRead}
+        isDisabled={!agreement}
+      >
+        Read full agreement
+      </Button>
+
+      <Divider my={4} borderColor="cream.300" />
+
+      <Checkbox
+        colorScheme="green"
+        isChecked={accepted}
+        onChange={(event) => onAccept(event.target.checked)}
+        alignItems="start"
+      >
+        <Text fontSize="sm" color="charcoal.700" lineHeight="1.7">
+          {checkboxText}
+        </Text>
+      </Checkbox>
+    </Box>
   );
 }

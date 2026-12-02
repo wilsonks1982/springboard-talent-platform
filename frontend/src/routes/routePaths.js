@@ -17,7 +17,6 @@ export const ROUTES = {
   REGISTER_WELCOME: "/register/welcome",
   REGISTER_ONBOARDING: "/register/onboarding",
   REGISTER_NDA: "/register/nda",
-  REGISTER_PRIVACY: "/register/privacy",
   REGISTER_CONFIRMATION: "/register/confirmation",
 
   // =========================================================

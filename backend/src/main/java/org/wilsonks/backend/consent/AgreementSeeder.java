@@ -24,18 +24,156 @@ public class AgreementSeeder implements CommandLineRunner {
                 ConsentType.NDA,
                 "A-1.0",
                 "Candidate Confidentiality Agreement",
-                "This agreement explains how candidate information "
-                        + "and platform information are protected.",
-                "PLACEHOLDER: Insert approved candidate agreement text."
+                """
+                        Springboard shows you things that are not public: employers, roles, other candidates 
+                        and our coaching material. Please keep them to yourself and use them only for your own 
+                        career search.
+                        Your own information stays yours. You can talk about your own résumé, offers and 
+                        salary with anyone you like.
+                        If you break this, we may close your account. This stays in force for two years 
+                        after you leave.
+                        """,
+                """
+                        This Agreement is between [Legal entity name], [registered address] ("Springboard") 
+                        and the person creating a candidate account on the Springboard platform (you). 
+                        You accept it by ticking the box at sign-up. Springboard records the time and the 
+                        version you accepted.
+                        
+                        1. What counts as Confidential Information
+                        
+                        1.1 Anything you learn through Springboard that is not public, including:
+                        (a)details of employers, roles and openings that are not publicly advertised, 
+                        and anything an employer tells you through the platform;
+                        (b)the identity, profile or any information about other candidates;
+                        (c)Springboard`s coaching content, assessments, templates, methods and internal processes; and
+                        (d)communications from Springboard team members or employers, unless they say otherwise.
+                        
+                        1.2 It does not include your own information, such as your résumé, profile, feedback 
+                        you received about yourself, or offers made to you.
+                        
+                        
+                        2. What you agree to do
+                        
+                        2.1 Use Confidential Information only for your own career search and development.
+                        2.2 Not share it with anyone else, and not copy, screenshot, scrape, download in bulk 
+                        or republish it, including on social media or messaging groups.
+                        
+                        2.3 Not use another candidate's information to contact them, recruit them or for any 
+                        purpose except where they have chosen to connect with you.
+                        2.4 Keep your account details private and tell us promptly if you think someone else 
+                        has accessed your account.
+                        
+                        3. What is not restricted
+                        
+                        3.1 Information that is, or becomes, public without your fault; information you already 
+                        knew; information you received lawfully from someone else; and information you must 
+                        disclose by law or court order(tell us first where the law allows).
+                        
+                        3.2 You may always discuss your own profile, applications, interviews, offers and 
+                        compensation with anyone, including your family, mentors, advisers and other employers.
+                        
+                        4. How long it lasts
+                        
+                        4.1 This Agreement applies while you hold an account and for two (2) years after it 
+                        is closed. Obligations about other candidates; personal information continue for as 
+                        long as you hold that information.
+                        
+                        5. Closing your account
+                        
+                        5.1 When your account closes, you will delete any Confidential Information you saved 
+                        outside the platform.
+                        
+                        6. If the Agreement is broken
+                        6.1 Springboard may suspend or close your account and remove your profile from search.
+                        6.2 Because disclosure can cause harm that money cannot repair, Springboard may also 
+                        seek a court order to stop a breach. 
+                        
+                        7. General
+                        7.1 This Agreement is governed by the laws of India. The courts at [Bengaluru] have 
+                        exclusive jurisdiction.
+                        7.2 Springboard may update this Agreement. We will tell you before a new version applies, 
+                        and you will be asked to accept it again.
+                        7.3 Nothing here is a contract of employment, and Springboard does not guarantee 
+                        any job or outcome.
+                        """
         );
 
         seed(
                 ConsentType.PRIVACY_POLICY,
                 "P-1.0",
                 "Privacy Policy",
-                "This policy explains how Springboard collects, "
-                        + "uses and protects personal information.",
-                "PLACEHOLDER: Insert approved privacy policy text."
+                """
+                        Springboard shows you things that are not public: employers, roles, other candidates 
+                        and our coaching material. Please keep them to yourself and use them only for your own 
+                        career search.
+                        Your own information stays yours. You can talk about your own résumé, offers and 
+                        salary with anyone you like.
+                        If you break this, we may close your account. This stays in force for two years 
+                        after you leave.
+                        """,
+                """
+                        This Agreement is between [Legal entity name], [registered address] ("Springboard") 
+                        and the person creating a candidate account on the Springboard platform (you). 
+                        You accept it by ticking the box at sign-up. Springboard records the time and the 
+                        version you accepted.
+                        
+                        1. What counts as Confidential Information
+                        
+                        1.1 Anything you learn through Springboard that is not public, including:
+                        (a)details of employers, roles and openings that are not publicly advertised, 
+                        and anything an employer tells you through the platform;
+                        (b)the identity, profile or any information about other candidates;
+                        (c)Springboard`s coaching content, assessments, templates, methods and internal processes; and
+                        (d)communications from Springboard team members or employers, unless they say otherwise.
+                        
+                        1.2 It does not include your own information, such as your résumé, profile, feedback 
+                        you received about yourself, or offers made to you.
+                        
+                        
+                        2. What you agree to do
+                        
+                        2.1 Use Confidential Information only for your own career search and development.
+                        2.2 Not share it with anyone else, and not copy, screenshot, scrape, download in bulk 
+                        or republish it, including on social media or messaging groups.
+                        
+                        2.3 Not use another candidate's information to contact them, recruit them or for any 
+                        purpose except where they have chosen to connect with you.
+                        2.4 Keep your account details private and tell us promptly if you think someone else 
+                        has accessed your account.
+                        
+                        3. What is not restricted
+                        
+                        3.1 Information that is, or becomes, public without your fault; information you already 
+                        knew; information you received lawfully from someone else; and information you must 
+                        disclose by law or court order(tell us first where the law allows).
+                        
+                        3.2 You may always discuss your own profile, applications, interviews, offers and 
+                        compensation with anyone, including your family, mentors, advisers and other employers.
+                        
+                        4. How long it lasts
+                        
+                        4.1 This Agreement applies while you hold an account and for two (2) years after it 
+                        is closed. Obligations about other candidates; personal information continue for as 
+                        long as you hold that information.
+                        
+                        5. Closing your account
+                        
+                        5.1 When your account closes, you will delete any Confidential Information you saved 
+                        outside the platform.
+                        
+                        6. If the Agreement is broken
+                        6.1 Springboard may suspend or close your account and remove your profile from search.
+                        6.2 Because disclosure can cause harm that money cannot repair, Springboard may also 
+                        seek a court order to stop a breach. 
+                        
+                        7. General
+                        7.1 This Agreement is governed by the laws of India. The courts at [Bengaluru] have 
+                        exclusive jurisdiction.
+                        7.2 Springboard may update this Agreement. We will tell you before a new version applies, 
+                        and you will be asked to accept it again.
+                        7.3 Nothing here is a contract of employment, and Springboard does not guarantee 
+                        any job or outcome.
+                        """
         );
 
         seed(

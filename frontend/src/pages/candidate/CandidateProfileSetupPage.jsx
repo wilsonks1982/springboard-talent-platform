@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
   AlertIcon,
   Box,
   Button,
@@ -14,6 +20,7 @@ import {
   Stack,
   Text,
   VStack,
+  useDisclosure,
 } from "@chakra-ui/react";
 import {
   FiArrowRight,
@@ -21,6 +28,7 @@ import {
   FiBriefcase,
   FiCheck,
   FiLink2,
+  FiLogOut,
   FiRefreshCw,
   FiTarget,
   FiUser,
@@ -41,6 +49,11 @@ import EducationDrawer from "../../components/candidate/drawers/EducationDrawer"
 import CareerPreferencesDrawer from "../../components/candidate/drawers/CareerPreferencesDrawer";
 import BasicProfileDrawer from "../../components/candidate/drawers/BasicProfileDrawer";
 import ProfessionalSnapshotDrawer from "../../components/candidate/drawers/ProfessionalSnapshotDrawer";
+
+import { useDispatch } from "react-redux";
+import { clearAuth } from "../../store/authSlice";
+import { reset as resetRegistration } from "../../store/registrationSlice";
+import { authApi } from "../../api/authApi";
 
 const REQUIRED_KEYS = [
   "BASIC_INFORMATION",
@@ -95,6 +108,16 @@ const SECTION_META = {
 function CandidateProfileSetupPage({ onComplete }) {
   const navigate = useNavigate();
 
+  const dispatch = useDispatch();
+
+  const {
+    isOpen: isLogoutOpen,
+    onOpen: onLogoutOpen,
+    onClose: onLogoutClose,
+  } = useDisclosure();
+
+  const cancelRef = React.useRef();
+
   const [profileStrength, setProfileStrength] = useState(null);
 
   const [loading, setLoading] = useState(true);
@@ -119,6 +142,21 @@ function CandidateProfileSetupPage({ onComplete }) {
   const [selectedIndustryIds, setSelectedIndustryIds] = useState([]);
   const [skills, setSkills] = useState([]);
   const [selectedSkillIds, setSelectedSkillIds] = useState([]);
+
+  async function handleLogout() {
+    try {
+      await authApi.logout();
+    } catch (err) {
+      console.error("Logout API request failed:", err);
+    } finally {
+      dispatch(clearAuth());
+      dispatch(resetRegistration());
+
+      onLogoutClose();
+
+      navigate("/", { replace: true });
+    }
+  }
 
   async function loadBasicProfile() {
     try {
@@ -362,42 +400,66 @@ function CandidateProfileSetupPage({ onComplete }) {
                 HEADER
             ====================================================== */}
 
-            <Box maxW="780px">
-              <Text
-                fontSize="10px"
-                fontWeight="800"
-                letterSpacing="0.16em"
-                color="accent.600"
-                mb={3}
-              >
-                PROFILE SETUP
-              </Text>
+            <Flex
+              maxW="1080px"
+              direction={{ base: "column", sm: "row" }}
+              align={{ base: "stretch", sm: "flex-start" }}
+              justify="space-between"
+              gap={5}
+            >
+              <Box maxW="780px" flex="1">
+                <Text
+                  fontSize="10px"
+                  fontWeight="800"
+                  letterSpacing="0.16em"
+                  color="accent.600"
+                  mb={3}
+                >
+                  PROFILE SETUP
+                </Text>
 
-              <Text
-                fontFamily="heading"
-                fontSize={{ base: "3xl", md: "4xl" }}
-                fontWeight="500"
-                lineHeight="1.15"
+                <Text
+                  fontFamily="heading"
+                  fontSize={{ base: "3xl", md: "4xl" }}
+                  fontWeight="500"
+                  lineHeight="1.15"
+                  color="brand.500"
+                >
+                  Build your professional story.
+                </Text>
+
+                <Text
+                  mt={3}
+                  fontSize={{ base: "md", md: "lg" }}
+                  color="taupe.600"
+                  lineHeight="1.75"
+                  maxW="720px"
+                >
+                  Complete the essential pieces of your profile. Springboard
+                  uses this information to understand your experience, direction
+                  and professional potential.
+                </Text>
+
+                <Box mt={5} h="2px" w="52px" bg="accent.500" />
+              </Box>
+              <Button
+                leftIcon={<FiLogOut />}
+                variant="outline"
+                size="sm"
+                borderRadius="4px"
+                borderColor="cream.300"
                 color="brand.500"
+                bg="white"
+                onClick={onLogoutOpen}
+                alignSelf={{ base: "flex-start", sm: "flex-start" }}
+                _hover={{
+                  bg: "cream.100",
+                  borderColor: "brand.300",
+                }}
               >
-                Build your professional story.
-              </Text>
-
-              <Text
-                mt={3}
-                fontSize={{ base: "md", md: "lg" }}
-                color="taupe.600"
-                lineHeight="1.75"
-                maxW="720px"
-              >
-                Complete the essential pieces of your profile. Springboard uses
-                this information to understand your experience, direction and
-                professional potential.
-              </Text>
-
-              <Box mt={5} h="2px" w="52px" bg="accent.500" />
-            </Box>
-
+                Logout
+              </Button>
+            </Flex>
             {/* =====================================================
                 PROFILE PROGRESS
             ====================================================== */}
@@ -871,6 +933,51 @@ function CandidateProfileSetupPage({ onComplete }) {
             </Flex>
           </Stack>
         </Container>
+
+        <AlertDialog
+          isOpen={isLogoutOpen}
+          leastDestructiveRef={cancelRef}
+          onClose={onLogoutClose}
+          isCentered
+        >
+          <AlertDialogOverlay>
+            <AlertDialogContent borderRadius="6px" mx={4}>
+              <AlertDialogHeader
+                fontFamily="heading"
+                fontWeight="500"
+                color="brand.500"
+              >
+                Sign out of Springboard?
+              </AlertDialogHeader>
+
+              <AlertDialogBody color="taupe.600" fontSize="sm" lineHeight="1.7">
+                Are you sure you want to log out? Your saved profile information
+                will remain available when you sign in again.
+              </AlertDialogBody>
+
+              <AlertDialogFooter gap={3}>
+                <Button
+                  ref={cancelRef}
+                  variant="outline"
+                  borderRadius="4px"
+                  onClick={onLogoutClose}
+                >
+                  Cancel
+                </Button>
+
+                <Button
+                  bg="brand.500"
+                  color="white"
+                  borderRadius="4px"
+                  onClick={handleLogout}
+                  _hover={{ bg: "brand.600" }}
+                >
+                  Yes, Logout
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialogOverlay>
+        </AlertDialog>
       </Box>
 
       {/* =========================================================

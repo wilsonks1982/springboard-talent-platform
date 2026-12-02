@@ -6,10 +6,7 @@ const initialState = {
   registrationInitialized: false,
 
   ndaAccepted: false,
-  ndaScrolledToEnd: false,
-
   privacyAccepted: false,
-  privacyScrolledToEnd: false,
 
   account: {
     fullName: "",
@@ -24,8 +21,6 @@ const initialState = {
 
   userId: null,
 
-  // Retained for account/profile status.
-  // They are no longer part of onboarding navigation.
   emailVerified: false,
   phoneVerified: false,
 
@@ -48,8 +43,6 @@ const slice = createSlice({
       state.ndaAccepted = !!p.ndaAccepted;
       state.privacyAccepted = !!p.privacyAccepted;
 
-      // Retain verification status returned by backend,
-      // but do not use it to control onboarding progression.
       state.emailVerified = !!p.emailVerified;
       state.phoneVerified = !!p.phoneVerified;
 
@@ -66,24 +59,20 @@ const slice = createSlice({
       state.error = null;
     },
 
-    setNdaScrolledToEnd(state, action) {
-      state.ndaScrolledToEnd = action.payload;
-    },
-
     acceptNda(state) {
-      if (state.ndaScrolledToEnd) {
-        state.ndaAccepted = true;
-      }
-    },
-
-    setPrivacyScrolledToEnd(state, action) {
-      state.privacyScrolledToEnd = action.payload;
+      state.ndaAccepted = true;
     },
 
     acceptPrivacy(state) {
-      if (state.privacyScrolledToEnd) {
-        state.privacyAccepted = true;
-      }
+      state.privacyAccepted = true;
+    },
+
+    setNdaAccepted(state, action) {
+      state.ndaAccepted = !!action.payload;
+    },
+
+    setPrivacyAccepted(state, action) {
+      state.privacyAccepted = !!action.payload;
     },
 
     updateAccount(state, action) {
@@ -114,14 +103,14 @@ const slice = createSlice({
 export const {
   hydrateStatus,
   setStep,
-  setNdaScrolledToEnd,
   acceptNda,
-  setPrivacyScrolledToEnd,
   acceptPrivacy,
   updateAccount,
   setSituation,
   setUserId,
   setError,
+  setNdaAccepted,
+  setPrivacyAccepted,
   reset,
 } = slice.actions;
 

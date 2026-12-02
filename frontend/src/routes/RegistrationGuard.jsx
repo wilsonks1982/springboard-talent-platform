@@ -9,18 +9,16 @@ const routeStep = {
   "/register/welcome": "WELCOME",
   "/register/onboarding": "ONBOARDING",
   "/register/nda": "NDA",
-  "/register/privacy": "PRIVACY",
   "/register/confirmation": "CONFIRMATION",
 };
 
-const order = ["WELCOME", "ONBOARDING", "NDA", "PRIVACY", "CONFIRMATION"];
+const order = ["WELCOME", "ONBOARDING", "NDA", "CONFIRMATION"];
 
 const pathFor = (step) =>
   ({
     WELCOME: "/register/welcome",
     ONBOARDING: "/register/onboarding",
     NDA: "/register/nda",
-    PRIVACY: "/register/privacy",
     CONFIRMATION: "/register/confirmation",
   })[step] || "/register/welcome";
 
@@ -88,26 +86,21 @@ export default function RegistrationGuard() {
   }
 
   /*
-   * Registration is complete.
-   *
-   * The confirmation page is the final registration page.
-   * Once the user has reached CONFIRMATION, attempting to
-   * access another registration route sends them to the
-   * candidate application.
+   * Confirmation is the final registration step.
+   * Keep the user on the confirmation page until
+   * they explicitly choose to sign in.
    */
-  if (
-    registration.step === "CONFIRMATION" &&
-    location.pathname !== "/register/confirmation"
-  ) {
-    return <Navigate to="/candidate" replace />;
+  if (registration.step === "CONFIRMATION") {
+    if (location.pathname !== "/register/confirmation") {
+      return <Navigate to="/register/confirmation" replace />;
+    }
   }
-
   /*
    * Prevent skipping registration steps.
    *
    * Example:
    * Current step = NDA
-   * Requested route = PRIVACY
+   * Requested route = NDA
    *
    * The user is redirected back to NDA until it is completed.
    */

@@ -18,12 +18,11 @@ import RegistrationLayout from "../../components/RegistrationLayout";
 
 import {
   acceptPrivacy,
-  setPrivacyScrolledToEnd,
   setStep,
   setError,
 } from "../../store/registrationSlice";
 
-import { consentApi } from "../../api/authApi";
+import { consentApi } from "../../api/consentApi";
 
 export default function PrivacyPage() {
   const dispatch = useDispatch();
@@ -93,7 +92,6 @@ export default function PrivacyPage() {
             <ScrollGate
               title="Privacy & Data Policy"
               accepted={privacyAccepted}
-              onEnd={() => dispatch(setPrivacyScrolledToEnd(true))}
               onAccept={() => dispatch(acceptPrivacy())}
             />
           </Box>

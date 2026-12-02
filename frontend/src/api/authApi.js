@@ -11,8 +11,3 @@ export const authApi = {
   sendOtp: () => api.post("/auth/phone/send-otp"),
   verifyOtp: (payload) => api.post("/auth/phone/verify-otp", payload),
 };
-
-export const consentApi = {
-  accept: (payload) => api.post("/consents", payload),
-  current: () => api.get("/consents/current"),
-};
