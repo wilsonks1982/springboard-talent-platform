@@ -1,10 +1,17 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   AlertIcon,
   Box,
   Button,
   Container,
+  Checkbox,
+  Drawer,
+  DrawerBody,
+  DrawerCloseButton,
+  DrawerContent,
+  DrawerHeader,
+  DrawerOverlay,
   FormControl,
   FormLabel,
   Heading,
@@ -86,6 +93,48 @@ export default function EmployerRegistrationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const [agreement, setAgreement] = useState(null);
+  const [agreementLoading, setAgreementLoading] = useState(true);
+  const [agreementError, setAgreementError] = useState("");
+
+  const [isAgreementOpen, setIsAgreementOpen] = useState(false);
+  const [dataHandlingConsent, setDataHandlingConsent] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadAgreement = async () => {
+      try {
+        setAgreementLoading(true);
+        setAgreementError("");
+
+        const response =
+          await employerRegistrationApi.getDataHandlingAgreement();
+
+        if (isMounted) {
+          setAgreement(response);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setAgreementError(
+            err?.response?.data?.message ||
+              "Unable to load the employer data handling agreement.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setAgreementLoading(false);
+        }
+      }
+    };
+
+    loadAgreement();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   /*
    * Completion represents the actual required registration fields.
    *
@@ -165,6 +214,10 @@ export default function EmployerRegistrationPage() {
       return "Invite code must not exceed 100 characters.";
     }
 
+    if (!dataHandlingConsent) {
+      return "You must accept the Employer Data & Confidentiality Agreement to register.";
+    }
+
     return "";
   };
 
@@ -194,6 +247,7 @@ export default function EmployerRegistrationPage() {
         website: form.website.trim() || null,
 
         inviteCode: form.inviteCode.trim() || null,
+        dataHandlingConsent: true,
       });
 
       dispatch(
@@ -591,6 +645,114 @@ export default function EmployerRegistrationPage() {
                       </SimpleGrid>
                     </Box>
                   </FormSection>
+
+                  {/* =================================================
+                      04 EMPLOYER DATA & CONFIDENTIALITY AGREEMENT
+                  ================================================= */}
+                  <FormSection
+                    number="04"
+                    title="Employer Data & Confidentiality Agreement"
+                    description="Review the terms governing your access to candidate information."
+                  >
+                    {agreementLoading ? (
+                      <Text fontSize="sm" color="taupe.600">
+                        Loading employer agreement...
+                      </Text>
+                    ) : agreementError ? (
+                      <Alert status="error" borderRadius="5px">
+                        <AlertIcon />
+                        {agreementError}
+                      </Alert>
+                    ) : agreement ? (
+                      <Box
+                        border="1px solid"
+                        borderColor="cream.300"
+                        bg="cream.50"
+                        p={{ base: 4, md: 5 }}
+                        borderRadius="5px"
+                      >
+                        <Text fontWeight="600" color="brand.500">
+                          {agreement.title}
+                        </Text>
+
+                        <Text fontSize="xs" color="taupe.500" mt={1}>
+                          Version {agreement.version}
+                        </Text>
+
+                        <Text
+                          mt={4}
+                          fontSize="sm"
+                          color="taupe.700"
+                          lineHeight="1.8"
+                          whiteSpace="pre-wrap"
+                        >
+                          {agreement.summary}
+                        </Text>
+
+                        <Button
+                          mt={4}
+                          size="sm"
+                          variant="outline"
+                          borderRadius="4px"
+                          onClick={() => setIsAgreementOpen(true)}
+                        >
+                          Read full agreement
+                        </Button>
+                      </Box>
+                    ) : null}
+                    <Checkbox
+                      mt={5}
+                      colorScheme="orange"
+                      isChecked={dataHandlingConsent}
+                      onChange={(event) =>
+                        setDataHandlingConsent(event.target.checked)
+                      }
+                      alignItems="start"
+                    >
+                      <Text fontSize="sm" color="charcoal.700" lineHeight="1.7">
+                        I confirm that I have read and agree to the Employer
+                        Data & Confidentiality Agreement, including the
+                        obligations governing the use, protection, and handling
+                        of candidate information.
+                      </Text>
+                    </Checkbox>
+                  </FormSection>
+
+                  <Drawer
+                    isOpen={isAgreementOpen}
+                    placement="right"
+                    size="lg"
+                    onClose={() => setIsAgreementOpen(false)}
+                  >
+                    <DrawerOverlay />
+
+                    <DrawerContent>
+                      <DrawerCloseButton />
+
+                      <DrawerHeader borderBottomWidth="1px">
+                        {agreement?.title}
+                        <Text
+                          fontSize="xs"
+                          color="taupe.500"
+                          fontWeight="normal"
+                          mt={1}
+                        >
+                          Version {agreement?.version}
+                        </Text>
+                      </DrawerHeader>
+
+                      <DrawerBody py={6}>
+                        <Text
+                          fontSize="sm"
+                          lineHeight="1.9"
+                          whiteSpace="pre-wrap"
+                          color="taupe.700"
+                        >
+                          {agreement?.fullText}
+                        </Text>
+                      </DrawerBody>
+                    </DrawerContent>
+                  </Drawer>
 
                   {/* =================================================
                       SUBMIT

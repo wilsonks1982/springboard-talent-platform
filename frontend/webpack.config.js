@@ -12,6 +12,9 @@ let envVars = {};
 if (fs.existsSync(envPath)) {
   const result = dotenv.config({ path: envPath });
   envVars = result.parsed || {};
+
+  //print the loaded environment variables for debugging
+  console.log("Loaded environment variables:", envVars);
 }
 
 module.exports = {
@@ -42,7 +45,7 @@ module.exports = {
       "process.env.REACT_APP_API_BASE_URL": JSON.stringify(
         envVars.REACT_APP_API_BASE_URL ||
           process.env.REACT_APP_API_BASE_URL ||
-          "https://springboard-api-dev.politefield-7e2ebac8.centralindia.azurecontainerapps.io/api/v1",
+          "https://api.springboard-talent.com/api/v1",
       ),
       "process.env.REACT_APP_ENV": JSON.stringify(
         process.env.NODE_ENV || "development",
