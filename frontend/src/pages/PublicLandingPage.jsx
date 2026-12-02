@@ -346,7 +346,7 @@ export default function PublicLandingPage() {
           </VStack>
 
           <SimpleGrid
-            columns={{ base: 1, md: 2, lg: 4 }}
+            columns={{ base: 1, md: 3 }}
             spacing={0}
             borderTop="1px solid"
             borderColor="cream.400"
@@ -365,13 +365,7 @@ export default function PublicLandingPage() {
 
             <DeliveryItem
               number="03"
-              title="Connect"
-              description="Create meaningful connections between talent and organizations."
-            />
-
-            <DeliveryItem
-              number="04"
-              title="Elevate"
+              title="Rise"
               description="Turn progress into meaningful professional outcomes."
             />
           </SimpleGrid>
@@ -491,8 +485,8 @@ export default function PublicLandingPage() {
               links={[
                 ["About Us", null],
                 ["Contact", null],
-                ["Privacy", null],
-                ["Terms", null],
+                ["Privacy", () => navigate("/privacy")],
+                ["Terms", () => navigate("/terms")],
               ]}
             />
           </SimpleGrid>

@@ -9,6 +9,8 @@ import CandidateProfileGate from "./CandidateProfileGate";
 
 import PublicLandingPage from "../pages/PublicLandingPage";
 import LoginPage from "../pages/LoginPage";
+import PrivacyNoticePage from "../pages/legal/PrivacyNoticePage";
+import TermsOfUsePage from "../pages/legal/TermsOfUsePage";
 
 import CandidateLandingPage from "../pages/candidate/CandidateLandingPage";
 import CandidateProfilePage from "../pages/candidate/CandidateProfilePage";
@@ -30,6 +32,14 @@ import { ROUTES } from "./routePaths";
 export default function AppRoutes() {
   return (
     <Routes>
+      {/* =====================================================
+          PUBLIC LEGAL PAGES
+          These remain accessible whether or not a user is signed in.
+      ===================================================== */}
+
+      <Route path="/privacy" element={<PrivacyNoticePage />} />
+      <Route path="/terms" element={<TermsOfUsePage />} />
+
       {/* =====================================================
           PUBLIC
       ===================================================== */}
