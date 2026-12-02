@@ -10,6 +10,7 @@ import org.springframework.data.domain.Persistable;
 import org.wilsonks.backend.domain.enums.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +58,15 @@ public class    Candidate implements Persistable<UUID> {
 
     @Column(name = "currently_employed")
     private Boolean currentlyEmployed;
+
+    @Column(name = "last_working_date")
+    private LocalDate lastWorkingDate;
+
+    @Column(name = "ready_from_date")
+    private LocalDate readyFromDate;
+
+    @Column(name = "planned_sabbatical_start_date")
+    private LocalDate plannedSabbaticalStartDate;
 
     @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("displayOrder ASC")

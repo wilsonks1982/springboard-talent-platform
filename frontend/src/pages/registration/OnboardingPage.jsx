@@ -12,6 +12,7 @@ import {
   Input,
   Radio,
   RadioGroup,
+  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -33,6 +34,7 @@ import RegistrationLayout from "../../components/RegistrationLayout";
 import {
   updateAccount,
   setSituation,
+  updateEmploymentDetails,
   setStep,
   setError,
   setUserId,
@@ -46,25 +48,25 @@ const EMPLOYMENT_OPTIONS = [
     value: "CURRENTLY_EMPLOYED",
     icon: BriefcaseBusiness,
     title: "Currently Employed",
-    description: "I'm working and looking to advance my career.",
+    description: "I'm currently working.",
   },
   {
-    value: "RECENTLY_IMPACTED",
+    value: "IMPACTED_BY_LAYOFF",
     icon: Mail,
-    title: "Recently Impacted",
-    description: "I've recently been laid off or furloughed.",
+    title: "Impacted by Layoff",
+    description: "I've been laid off or affected by company restructuring.",
   },
   {
-    value: "CAREER_BREAK",
+    value: "ON_SABBATICAL",
     icon: MapPin,
-    title: "On a Career Break",
-    description: "I'm taking time away and planning my next move.",
+    title: "On a Sabbatical",
+    description: "I'm currently taking time away from work.",
   },
   {
-    value: "RETURNING_TO_WORKFORCE",
+    value: "PLANNING_SABBATICAL",
     icon: User,
-    title: "Returning to the Workforce",
-    description: "I'm ready to return and take my next step.",
+    title: "Planning a Sabbatical",
+    description: "I'm working and planning a future break.",
   },
 ];
 
@@ -72,9 +74,8 @@ export default function OnboardingPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const { account, employmentSituation, error } = useSelector(
-    (s) => s.registration,
-  );
+  const { account, employmentSituation, employmentDetails, error } =
+    useSelector((s) => s.registration);
 
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
@@ -87,10 +88,11 @@ export default function OnboardingPage() {
     dispatch(updateAccount({ [field]: value }));
 
     if (errors[field]) {
-      setErrors((current) => ({
-        ...current,
-        [field]: undefined,
-      }));
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[field];
+        return next;
+      });
     }
 
     if (error) {
@@ -101,17 +103,69 @@ export default function OnboardingPage() {
   const handleSituationChange = (value) => {
     dispatch(setSituation(value));
 
+    // Clear answers that belong to a different employment selection.
+    dispatch(
+      updateEmploymentDetails({
+        nonEmploymentReason: "",
+        lastWorkingDate: "",
+        readyFromDate: "",
+        plannedSabbaticalStartDate: "",
+      }),
+    );
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.nonEmploymentReason;
+      delete next.lastWorkingDate;
+      delete next.readyFromDate;
+      delete next.plannedSabbaticalStartDate;
+      return next;
+    });
+
     if (error) {
       dispatch(setError(null));
     }
   };
 
+  const handleEmploymentDetailChange = (field, value) => {
+    dispatch(updateEmploymentDetails({ [field]: value }));
+    if (errors[field]) {
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[field];
+        return next;
+      });
+    }
+    if (error) dispatch(setError(null));
+  };
+
   const submit = async () => {
     const validation = validateAccount(account);
 
-    setErrors(validation);
+    const employmentErrors = {};
+    if (employmentSituation === "IMPACTED_BY_LAYOFF") {
+      if (!employmentDetails.nonEmploymentReason) {
+        employmentErrors.nonEmploymentReason = "Please select the reason.";
+      }
+      if (!employmentDetails.lastWorkingDate) {
+        employmentErrors.lastWorkingDate =
+          "Please provide your last working date.";
+      }
+    }
+    if (
+      employmentSituation === "ON_SABBATICAL" &&
+      !employmentDetails.nonEmploymentReason
+    ) {
+      employmentErrors.nonEmploymentReason =
+        "Please select the reason for your break.";
+    }
 
-    if (Object.keys(validation).length || !employmentSituation) {
+    setErrors({ ...validation, ...employmentErrors });
+
+    if (
+      Object.keys(validation).length ||
+      Object.keys(employmentErrors).length ||
+      !employmentSituation
+    ) {
       if (!employmentSituation) {
         dispatch(
           setError(
@@ -136,6 +190,11 @@ export default function OnboardingPage() {
       const response = await authApi.register({
         ...normalizedAccount,
         employmentSituation,
+        nonEmploymentReason: employmentDetails.nonEmploymentReason || null,
+        lastWorkingDate: employmentDetails.lastWorkingDate || null,
+        readyFromDate: employmentDetails.readyFromDate || null,
+        plannedSabbaticalStartDate:
+          employmentDetails.plannedSabbaticalStartDate || null,
       });
 
       dispatch(setUserId(response.data.userId));
@@ -583,6 +642,127 @@ export default function OnboardingPage() {
               </Stack>
             </RadioGroup>
           </FormControl>
+
+          {employmentSituation === "IMPACTED_BY_LAYOFF" && (
+            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={5} mt={6}>
+              <FormControl isInvalid={!!errors.nonEmploymentReason}>
+                <FormLabel fontSize="xs" fontWeight="700" color="charcoal.700">
+                  What happened?
+                </FormLabel>
+                <Select
+                  placeholder="Select a reason"
+                  value={employmentDetails.nonEmploymentReason}
+                  onChange={(e) =>
+                    handleEmploymentDetailChange(
+                      "nonEmploymentReason",
+                      e.target.value,
+                    )
+                  }
+                  {...inputProps}
+                >
+                  <option value="LAID_OFF">Laid Off</option>
+                  <option value="COMPANY_RESTRUCTURING">
+                    Company Restructuring
+                  </option>
+                </Select>
+                {errors.nonEmploymentReason && (
+                  <FormErrorMessage fontSize="xs">
+                    {errors.nonEmploymentReason}
+                  </FormErrorMessage>
+                )}
+              </FormControl>
+
+              <FormControl isInvalid={!!errors.lastWorkingDate}>
+                <FormLabel fontSize="xs" fontWeight="700" color="charcoal.700">
+                  Last working date
+                </FormLabel>
+                <Input
+                  type="date"
+                  value={employmentDetails.lastWorkingDate}
+                  onChange={(e) =>
+                    handleEmploymentDetailChange(
+                      "lastWorkingDate",
+                      e.target.value,
+                    )
+                  }
+                  {...inputProps}
+                />
+                {errors.lastWorkingDate && (
+                  <FormErrorMessage fontSize="xs">
+                    {errors.lastWorkingDate}
+                  </FormErrorMessage>
+                )}
+              </FormControl>
+            </SimpleGrid>
+          )}
+
+          {employmentSituation === "ON_SABBATICAL" && (
+            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={5} mt={6}>
+              <FormControl isInvalid={!!errors.nonEmploymentReason}>
+                <FormLabel fontSize="xs" fontWeight="700" color="charcoal.700">
+                  What best describes your time away?
+                </FormLabel>
+                <Select
+                  placeholder="Select a reason"
+                  value={employmentDetails.nonEmploymentReason}
+                  onChange={(e) =>
+                    handleEmploymentDetailChange(
+                      "nonEmploymentReason",
+                      e.target.value,
+                    )
+                  }
+                  {...inputProps}
+                >
+                  <option value="SABBATICAL">Sabbatical</option>
+                  <option value="CAREER_BREAK">Career Break</option>
+                  <option value="PERSONAL_REASONS">Personal Reasons</option>
+                </Select>
+                {errors.nonEmploymentReason && (
+                  <FormErrorMessage fontSize="xs">
+                    {errors.nonEmploymentReason}
+                  </FormErrorMessage>
+                )}
+              </FormControl>
+
+              <FormControl>
+                <FormLabel fontSize="xs" fontWeight="700" color="charcoal.700">
+                  When could you be ready to return? (Optional)
+                </FormLabel>
+                <Input
+                  type="date"
+                  value={employmentDetails.readyFromDate}
+                  onChange={(e) =>
+                    handleEmploymentDetailChange(
+                      "readyFromDate",
+                      e.target.value,
+                    )
+                  }
+                  {...inputProps}
+                />
+              </FormControl>
+            </SimpleGrid>
+          )}
+
+          {employmentSituation === "PLANNING_SABBATICAL" && (
+            <Box mt={6} maxW={{ base: "100%", md: "50%" }}>
+              <FormControl>
+                <FormLabel fontSize="xs" fontWeight="700" color="charcoal.700">
+                  Planned sabbatical start date (Optional)
+                </FormLabel>
+                <Input
+                  type="date"
+                  value={employmentDetails.plannedSabbaticalStartDate}
+                  onChange={(e) =>
+                    handleEmploymentDetailChange(
+                      "plannedSabbaticalStartDate",
+                      e.target.value,
+                    )
+                  }
+                  {...inputProps}
+                />
+              </FormControl>
+            </Box>
+          )}
         </Box>
 
         {/* =====================================================

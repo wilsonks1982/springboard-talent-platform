@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.wilsonks.backend.domain.Candidate;
 import org.wilsonks.backend.domain.User;
+import org.wilsonks.backend.domain.enums.EmploymentSituation;
+import org.wilsonks.backend.domain.enums.NonEmploymentReason;
 import org.wilsonks.backend.dto.*;
 import org.wilsonks.backend.repository.CandidatesRepository;
 import org.wilsonks.backend.repository.UsersRepository;
@@ -54,6 +56,9 @@ public class AuthService {
             throw new IllegalArgumentException("An account with this phone number already exists.");
         }
 
+        // Validate the conditional employment answers before creating either entity.
+        validateEmploymentDetails(registerRequest);
+
         // 3. Create User
         User user=new User();
         user.setFullName(registerRequest.fullName().trim());
@@ -77,14 +82,72 @@ public class AuthService {
         candidate.setPhone(user.getPhone());
         candidate.setCity(user.getLocation());
 
+        EmploymentSituation situation = registerRequest.employmentSituation();
+        candidate.setCurrentlyEmployed(isCurrentlyEmployed(situation));
+        candidate.setNonEmploymentReason(registerRequest.nonEmploymentReason());
+        candidate.setLastWorkingDate(registerRequest.lastWorkingDate());
+        candidate.setReadyFromDate(registerRequest.readyFromDate());
+        candidate.setPlannedSabbaticalStartDate(registerRequest.plannedSabbaticalStartDate());
+
         candidatesRepo.save(candidate);
 
         log.info("User and candidate registered successfully with ID: {}", user.getUserId());
 
         String token=jwt.generate(user.getUserId(),user.getRole().name());
-        
+
         return RegisterResponse.of(user, token, jwt.expires(), "VERIFICATION_PENDING");
 
+    }
+
+    private boolean isCurrentlyEmployed(EmploymentSituation situation) {
+        return situation == EmploymentSituation.CURRENTLY_EMPLOYED
+                || situation == EmploymentSituation.PLANNING_SABBATICAL;
+    }
+
+    private void validateEmploymentDetails(RegisterRequest request) {
+        EmploymentSituation situation = request.employmentSituation();
+        NonEmploymentReason reason = request.nonEmploymentReason();
+
+        switch (situation) {
+            case IMPACTED_BY_LAYOFF -> {
+                if (reason != NonEmploymentReason.LAID_OFF
+                        && reason != NonEmploymentReason.COMPANY_RESTRUCTURING) {
+                    throw new IllegalArgumentException(
+                            "Please select whether you were laid off or affected by company restructuring.");
+                }
+                if (request.lastWorkingDate() == null) {
+                    throw new IllegalArgumentException("Please provide your last working date.");
+                }
+                if (request.readyFromDate() != null || request.plannedSabbaticalStartDate() != null) {
+                    throw new IllegalArgumentException("Please provide only the employment details requested for this situation.");
+                }
+            }
+            case ON_SABBATICAL -> {
+                if (reason != NonEmploymentReason.SABBATICAL
+                        && reason != NonEmploymentReason.CAREER_BREAK
+                        && reason != NonEmploymentReason.PERSONAL_REASONS) {
+                    throw new IllegalArgumentException("Please select your sabbatical or career-break reason.");
+                }
+                if (request.lastWorkingDate() != null || request.plannedSabbaticalStartDate() != null) {
+                    throw new IllegalArgumentException("Please provide only the employment details requested for this situation.");
+                }
+            }
+            case PLANNING_SABBATICAL -> {
+                if (reason != null || request.lastWorkingDate() != null || request.readyFromDate() != null) {
+                    throw new IllegalArgumentException("Please provide only the planned sabbatical start date for this situation.");
+                }
+            }
+            case CURRENTLY_EMPLOYED -> {
+                if (reason != null || request.lastWorkingDate() != null || request.readyFromDate() != null
+                        || request.plannedSabbaticalStartDate() != null) {
+                    throw new IllegalArgumentException("Additional employment details are not required for this situation.");
+                }
+            }
+            // Keep support for legacy enum values while existing registrations are migrated naturally.
+            case RECENTLY_IMPACTED, CAREER_BREAK, RETURNING_TO_WORKFORCE -> {
+                // Legacy clients may still submit these values; no new conditional fields are required.
+            }
+        }
     }
 
     public LoginResponse login(LoginRequest loginRequest){

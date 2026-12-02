@@ -2,6 +2,9 @@ package org.wilsonks.backend.dto;
 
 import jakarta.validation.constraints.*;
 import org.wilsonks.backend.domain.enums.EmploymentSituation;
+import org.wilsonks.backend.domain.enums.NonEmploymentReason;
+
+import java.time.LocalDate;
 
 public record RegisterRequest(
         @NotBlank String fullName,
@@ -10,5 +13,9 @@ public record RegisterRequest(
         @NotBlank String city,
         @NotBlank @Size(min=8,max=100) String password,
         @NotBlank String confirmPassword,
-        @NotNull EmploymentSituation employmentSituation
+        @NotNull EmploymentSituation employmentSituation,
+        NonEmploymentReason nonEmploymentReason,
+        LocalDate lastWorkingDate,
+        LocalDate readyFromDate,
+        LocalDate plannedSabbaticalStartDate
 ){}

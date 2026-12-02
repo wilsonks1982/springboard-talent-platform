@@ -6,7 +6,10 @@ const initialState = {
   registrationInitialized: false,
 
   ndaAccepted: false,
+  ndaScrolledToEnd: false,
+
   privacyAccepted: false,
+  privacyScrolledToEnd: false,
 
   account: {
     fullName: "",
@@ -19,6 +22,13 @@ const initialState = {
 
   employmentSituation: "",
 
+  employmentDetails: {
+    nonEmploymentReason: "",
+    lastWorkingDate: "",
+    readyFromDate: "",
+    plannedSabbaticalStartDate: "",
+  },
+
   userId: null,
 
   emailVerified: false,
@@ -29,7 +39,6 @@ const initialState = {
 
 const slice = createSlice({
   name: "registration",
-
   initialState,
 
   reducers: {
@@ -37,7 +46,6 @@ const slice = createSlice({
       const p = action.payload;
 
       state.registrationInitialized = true;
-
       state.userId = p.userId ?? state.userId;
 
       state.ndaAccepted = !!p.ndaAccepted;
@@ -50,7 +58,6 @@ const slice = createSlice({
         p.employmentSituation ?? state.employmentSituation;
 
       state.step = p.currentStep ?? state.step;
-
       state.error = null;
     },
 
@@ -59,8 +66,16 @@ const slice = createSlice({
       state.error = null;
     },
 
+    setNdaScrolledToEnd(state, action) {
+      state.ndaScrolledToEnd = action.payload;
+    },
+
     acceptNda(state) {
       state.ndaAccepted = true;
+    },
+
+    setPrivacyScrolledToEnd(state, action) {
+      state.privacyScrolledToEnd = action.payload;
     },
 
     acceptPrivacy(state) {
@@ -86,6 +101,13 @@ const slice = createSlice({
       state.employmentSituation = action.payload;
     },
 
+    updateEmploymentDetails(state, action) {
+      state.employmentDetails = {
+        ...state.employmentDetails,
+        ...action.payload,
+      };
+    },
+
     setUserId(state, action) {
       state.userId = action.payload;
     },
@@ -103,10 +125,13 @@ const slice = createSlice({
 export const {
   hydrateStatus,
   setStep,
+  setNdaScrolledToEnd,
   acceptNda,
+  setPrivacyScrolledToEnd,
   acceptPrivacy,
   updateAccount,
   setSituation,
+  updateEmploymentDetails,
   setUserId,
   setError,
   setNdaAccepted,
