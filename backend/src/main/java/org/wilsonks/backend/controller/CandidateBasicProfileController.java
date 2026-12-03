@@ -21,18 +21,19 @@ public class CandidateBasicProfileController {
     private final CandidateBasicProfileService service;
 
     @GetMapping
-    public CandidateBasicProfileResponse get(@AuthenticationPrincipal UUID userId) {
-
+    public CandidateBasicProfileResponse get(
+            @AuthenticationPrincipal UUID userId
+    ) {
         Candidate candidate = service.getCandidate(userId);
-
         return CandidateBasicProfileResponse.of(candidate);
     }
 
     @PutMapping
-    public CandidateBasicProfileResponse update(@AuthenticationPrincipal UUID userId, @Valid @RequestBody CandidateBasicProfileRequest request) {
-
+    public CandidateBasicProfileResponse update(
+            @AuthenticationPrincipal UUID userId,
+            @Valid @RequestBody CandidateBasicProfileRequest request
+    ) {
         Candidate candidate = service.update(userId, request);
-
         return CandidateBasicProfileResponse.of(candidate);
     }
 }

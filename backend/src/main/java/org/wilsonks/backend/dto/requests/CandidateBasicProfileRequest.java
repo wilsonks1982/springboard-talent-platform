@@ -1,9 +1,12 @@
 package org.wilsonks.backend.dto.requests;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import org.wilsonks.backend.domain.enums.JobSearchStatus;
+import org.wilsonks.backend.domain.enums.EmploymentSituation;
 import org.wilsonks.backend.domain.enums.NonEmploymentReason;
+
+import java.time.LocalDate;
 
 public record CandidateBasicProfileRequest(
 
@@ -25,12 +28,16 @@ public record CandidateBasicProfileRequest(
         )
         String linkedinUrl,
 
-        @NotNull(message = "Currently employed is required")
-        Boolean currentlyEmployed,
+        @NotNull(message = "Employment situation is required")
+        EmploymentSituation employmentSituation,
 
         NonEmploymentReason nonEmploymentReason,
 
-        JobSearchStatus jobSearchStatus
+        LocalDate lastWorkingDate,
+
+        LocalDate readyFromDate,
+
+        LocalDate plannedSabbaticalStartDate
 
 ) {
 }

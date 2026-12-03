@@ -325,6 +325,10 @@ function CandidateProfileSetupPage({ onComplete }) {
   async function handleExperienceSave(data) {
     await candidateExperienceApi.create(data);
 
+    // A current role can prefill the canonical employment situation on the server.
+    // Refresh the basic profile so subsequent edits display the saved value.
+    await loadBasicProfile();
+
     await loadProfileStrength({ silent: true });
 
     setExperienceDrawerOpen(false);

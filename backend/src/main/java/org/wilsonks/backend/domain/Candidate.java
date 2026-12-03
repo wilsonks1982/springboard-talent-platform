@@ -1,8 +1,6 @@
 package org.wilsonks.backend.domain;
 
-
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -17,15 +15,16 @@ import java.util.List;
 import java.util.UUID;
 
 /*
-For a shared-primary-key entity like Candidate, making Candidate implement Persistable<UUID> so Spring Data knows that
-a newly-created Candidate is new even though its ID is already assigned.
+ * For a shared-primary-key entity like Candidate, implementing
+ * Persistable<UUID> lets Spring Data identify newly-created candidates
+ * even though their IDs are already assigned.
  */
 @Entity
 @Table(name = "candidates")
 @Getter
 @Setter
 @NoArgsConstructor
-public class    Candidate implements Persistable<UUID> {
+public class Candidate implements Persistable<UUID> {
 
     @Id
     @Column(name = "user_id")
@@ -92,12 +91,18 @@ public class    Candidate implements Persistable<UUID> {
     private String desiredTitle;
 
     @ElementCollection
-    @CollectionTable(name = "candidate_desired_industries", joinColumns = @JoinColumn(name = "candidate_user_id"))
+    @CollectionTable(
+            name = "candidate_desired_industries",
+            joinColumns = @JoinColumn(name = "candidate_user_id")
+    )
     @Column(name = "industry")
     private List<String> desiredIndustries = new ArrayList<>();
 
     @ElementCollection
-    @CollectionTable(name = "candidate_desired_locations", joinColumns = @JoinColumn(name = "candidate_user_id"))
+    @CollectionTable(
+            name = "candidate_desired_locations",
+            joinColumns = @JoinColumn(name = "candidate_user_id")
+    )
     @Column(name = "location")
     private List<String> desiredLocations = new ArrayList<>();
 
@@ -113,7 +118,10 @@ public class    Candidate implements Persistable<UUID> {
     private WorkAuthorization workAuthorization;
 
     @ElementCollection
-    @CollectionTable(name = "candidate_languages", joinColumns = @JoinColumn(name = "candidate_user_id"))
+    @CollectionTable(
+            name = "candidate_languages",
+            joinColumns = @JoinColumn(name = "candidate_user_id")
+    )
     @Column(name = "language")
     private List<String> languages = new ArrayList<>();
 
@@ -154,9 +162,7 @@ public class    Candidate implements Persistable<UUID> {
     private CompensationVisibility compensationVisibility =
             CompensationVisibility.HIDDEN;
 
-    // -------------------------------------------------------------------------
     // Employment Verification — Springboard internal/private
-    // -------------------------------------------------------------------------
 
     @Column(name = "last_increment_letter_url")
     private String lastIncrementLetterUrl;
@@ -171,6 +177,7 @@ public class    Candidate implements Persistable<UUID> {
     private String otherSupportingDocumentUrl;
 
     // Verification contacts — private to Springboard
+
     @Column(name = "reporting_manager_name")
     private String reportingManagerName;
 
