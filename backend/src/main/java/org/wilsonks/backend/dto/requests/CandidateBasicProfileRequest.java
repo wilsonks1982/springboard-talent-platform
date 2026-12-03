@@ -1,3 +1,4 @@
+
 package org.wilsonks.backend.dto.requests;
 
 import jakarta.validation.constraints.NotBlank;
@@ -37,7 +38,12 @@ public record CandidateBasicProfileRequest(
 
         LocalDate readyFromDate,
 
-        LocalDate plannedSabbaticalStartDate
+        LocalDate plannedSabbaticalStartDate,
+
+        // Change 5: Serving notice details
+        Boolean servingNotice,
+
+        LocalDate servingNoticeLastWorkingDate
 
 ) {
 }

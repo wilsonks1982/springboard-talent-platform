@@ -77,6 +77,7 @@ public class CandidateDocumentService {
     }
 
 
+
     @Transactional
     public CandidateDocument uploadDocument(
             UUID userId,
@@ -84,19 +85,42 @@ public class CandidateDocumentService {
             MultipartFile file
     ) throws IOException {
 
-        validate(file, documentType);
-
         Candidate candidate = candidatesRepo.findById(userId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Candidate profile not found.")
                 );
 
+        // Relieving Letter is permitted only after the candidate
+        // confirms departure by selecting a non-employed situation.
+        if (documentType == DocumentType.RELIEVING_LETTER) {
+            if (candidate.getUser() == null
+                    || candidate.getUser().getEmploymentSituation() == null) {
+                throw new IllegalArgumentException(
+                        "Please update your employment situation before uploading a relieving letter."
+                );
+            }
+
+            switch (candidate.getUser().getEmploymentSituation()) {
+                case IMPACTED_BY_LAYOFF, ON_SABBATICAL -> {
+                    // Candidate has confirmed a non-employed situation.
+                }
+
+                case CURRENTLY_EMPLOYED, PLANNING_SABBATICAL ->
+                        throw new IllegalStateException(
+                                "A relieving letter can only be uploaded after you confirm that you have left your employer. Please update your employment situation first."
+                        );
+
+                default -> throw new IllegalStateException(
+                        "Please update your employment situation before uploading a relieving letter."
+                );
+            }
+        }
+
+        validate(file, documentType);
+
         CandidateDocument document =
                 documentsRepo
-                        .findByCandidateUserIdAndDocumentType(
-                                userId,
-                                documentType
-                        )
+                        .findByCandidateUserIdAndDocumentType(userId, documentType)
                         .orElse(null);
 
         if (document == null) {
@@ -132,15 +156,8 @@ public class CandidateDocumentService {
 
         CandidateDocument saved = documentsRepo.save(document);
 
-        /*
-         * Storage currently uses deterministic names, so replacement
-         * normally overwrites the same physical file.
-         *
-         * If an older storage key differs, clean it up.
-         */
-        if (oldStorageKey != null &&
-                !oldStorageKey.equals(storageKey)) {
-
+        // Clean up the old object if its storage key changed.
+        if (oldStorageKey != null && !oldStorageKey.equals(storageKey)) {
             storageService.delete(oldStorageKey);
         }
 

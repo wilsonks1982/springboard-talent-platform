@@ -17,5 +17,7 @@ public record RegisterRequest(
         NonEmploymentReason nonEmploymentReason,
         LocalDate lastWorkingDate,
         LocalDate readyFromDate,
-        LocalDate plannedSabbaticalStartDate
+        LocalDate plannedSabbaticalStartDate,
+        Boolean servingNotice,
+        LocalDate servingNoticeLastWorkingDate
 ){}

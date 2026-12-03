@@ -89,6 +89,16 @@ public class AuthService {
         candidate.setReadyFromDate(registerRequest.readyFromDate());
         candidate.setPlannedSabbaticalStartDate(registerRequest.plannedSabbaticalStartDate());
 
+        candidate.setServingNotice(
+                Boolean.TRUE.equals(registerRequest.servingNotice())
+        );
+
+        candidate.setServingNoticeLastWorkingDate(
+                Boolean.TRUE.equals(registerRequest.servingNotice())
+                        ? registerRequest.servingNoticeLastWorkingDate()
+                        : null
+        );
+
         candidatesRepo.save(candidate);
 
         log.info("User and candidate registered successfully with ID: {}", user.getUserId());
@@ -110,6 +120,12 @@ public class AuthService {
 
         switch (situation) {
             case IMPACTED_BY_LAYOFF -> {
+                if (Boolean.TRUE.equals(request.servingNotice())
+                        || request.servingNoticeLastWorkingDate() != null) {
+                    throw new IllegalArgumentException(
+                            "Serving notice details are only allowed for currently employed candidates."
+                    );
+                }
                 if (reason != NonEmploymentReason.LAID_OFF
                         && reason != NonEmploymentReason.COMPANY_RESTRUCTURING) {
                     throw new IllegalArgumentException(
@@ -123,6 +139,12 @@ public class AuthService {
                 }
             }
             case ON_SABBATICAL -> {
+                if (Boolean.TRUE.equals(request.servingNotice())
+                        || request.servingNoticeLastWorkingDate() != null) {
+                    throw new IllegalArgumentException(
+                            "Serving notice details are only allowed for currently employed candidates."
+                    );
+                }
                 if (reason != NonEmploymentReason.SABBATICAL
                         && reason != NonEmploymentReason.CAREER_BREAK
                         && reason != NonEmploymentReason.PERSONAL_REASONS) {
@@ -133,14 +155,38 @@ public class AuthService {
                 }
             }
             case PLANNING_SABBATICAL -> {
+                if (Boolean.TRUE.equals(request.servingNotice())
+                        || request.servingNoticeLastWorkingDate() != null) {
+                    throw new IllegalArgumentException(
+                            "Serving notice details are only allowed for currently employed candidates."
+                    );
+                }
                 if (reason != null || request.lastWorkingDate() != null || request.readyFromDate() != null) {
                     throw new IllegalArgumentException("Please provide only the planned sabbatical start date for this situation.");
                 }
             }
             case CURRENTLY_EMPLOYED -> {
-                if (reason != null || request.lastWorkingDate() != null || request.readyFromDate() != null
+                if (reason != null
+                        || request.lastWorkingDate() != null
+                        || request.readyFromDate() != null
                         || request.plannedSabbaticalStartDate() != null) {
-                    throw new IllegalArgumentException("Additional employment details are not required for this situation.");
+                    throw new IllegalArgumentException(
+                            "Additional employment details are not required for this situation."
+                    );
+                }
+
+                if (Boolean.TRUE.equals(request.servingNotice())
+                        && request.servingNoticeLastWorkingDate() == null) {
+                    throw new IllegalArgumentException(
+                            "Please provide your expected last working date."
+                    );
+                }
+
+                if (!Boolean.TRUE.equals(request.servingNotice())
+                        && request.servingNoticeLastWorkingDate() != null) {
+                    throw new IllegalArgumentException(
+                            "Expected last working date can only be provided when serving notice."
+                    );
                 }
             }
             // Keep support for legacy enum values while existing registrations are migrated naturally.

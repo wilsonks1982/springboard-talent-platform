@@ -4,6 +4,7 @@ import {
   AlertIcon,
   Box,
   Button,
+  Checkbox,
   FormControl,
   FormErrorMessage,
   FormLabel,
@@ -79,6 +80,9 @@ export default function OnboardingPage() {
 
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
+  const [servingNotice, setServingNotice] = useState(false);
+  const [servingNoticeLastWorkingDate, setServingNoticeLastWorkingDate] =
+    useState("");
 
   /* =========================================================
      FORM HANDLING
@@ -103,6 +107,10 @@ export default function OnboardingPage() {
   const handleSituationChange = (value) => {
     dispatch(setSituation(value));
 
+    // Serving-notice details apply only to Currently Employed.
+    setServingNotice(false);
+    setServingNoticeLastWorkingDate("");
+
     // Clear answers that belong to a different employment selection.
     dispatch(
       updateEmploymentDetails({
@@ -118,6 +126,7 @@ export default function OnboardingPage() {
       delete next.lastWorkingDate;
       delete next.readyFromDate;
       delete next.plannedSabbaticalStartDate;
+      delete next.servingNoticeLastWorkingDate;
       return next;
     });
 
@@ -159,6 +168,15 @@ export default function OnboardingPage() {
         "Please select the reason for your break.";
     }
 
+    if (
+      employmentSituation === "CURRENTLY_EMPLOYED" &&
+      servingNotice &&
+      !servingNoticeLastWorkingDate
+    ) {
+      employmentErrors.servingNoticeLastWorkingDate =
+        "Please provide your expected last working date.";
+    }
+
     setErrors({ ...validation, ...employmentErrors });
 
     if (
@@ -195,6 +213,12 @@ export default function OnboardingPage() {
         readyFromDate: employmentDetails.readyFromDate || null,
         plannedSabbaticalStartDate:
           employmentDetails.plannedSabbaticalStartDate || null,
+        servingNotice:
+          employmentSituation === "CURRENTLY_EMPLOYED" ? servingNotice : false,
+        servingNoticeLastWorkingDate:
+          employmentSituation === "CURRENTLY_EMPLOYED" && servingNotice
+            ? servingNoticeLastWorkingDate
+            : null,
       });
 
       dispatch(setUserId(response.data.userId));
@@ -642,6 +666,78 @@ export default function OnboardingPage() {
               </Stack>
             </RadioGroup>
           </FormControl>
+
+          {employmentSituation === "CURRENTLY_EMPLOYED" && (
+            <Box mt={6}>
+              <FormControl>
+                <Checkbox
+                  colorScheme="brand"
+                  isChecked={servingNotice}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setServingNotice(checked);
+
+                    if (!checked) {
+                      setServingNoticeLastWorkingDate("");
+                      setErrors((current) => {
+                        const next = { ...current };
+                        delete next.servingNoticeLastWorkingDate;
+                        return next;
+                      });
+                    }
+                  }}
+                >
+                  <Text fontSize="sm" fontWeight="600" color="charcoal.800">
+                    I am currently serving my notice period
+                  </Text>
+                </Checkbox>
+
+                <Text fontSize="xs" color="taupe.500" mt={1} ml={6}>
+                  Let us know your expected last working date. Your employment
+                  status will remain Currently Employed until you confirm that
+                  you have left.
+                </Text>
+              </FormControl>
+
+              {servingNotice && (
+                <FormControl
+                  mt={4}
+                  isInvalid={!!errors.servingNoticeLastWorkingDate}
+                  maxW={{ base: "100%", md: "50%" }}
+                >
+                  <FormLabel
+                    fontSize="xs"
+                    fontWeight="700"
+                    color="charcoal.700"
+                  >
+                    Expected last working date
+                  </FormLabel>
+
+                  <Input
+                    type="date"
+                    value={servingNoticeLastWorkingDate}
+                    onChange={(e) => {
+                      setServingNoticeLastWorkingDate(e.target.value);
+                      if (errors.servingNoticeLastWorkingDate) {
+                        setErrors((current) => {
+                          const next = { ...current };
+                          delete next.servingNoticeLastWorkingDate;
+                          return next;
+                        });
+                      }
+                    }}
+                    {...inputProps}
+                  />
+
+                  {errors.servingNoticeLastWorkingDate && (
+                    <FormErrorMessage fontSize="xs">
+                      {errors.servingNoticeLastWorkingDate}
+                    </FormErrorMessage>
+                  )}
+                </FormControl>
+              )}
+            </Box>
+          )}
 
           {employmentSituation === "IMPACTED_BY_LAYOFF" && (
             <SimpleGrid columns={{ base: 1, md: 2 }} spacing={5} mt={6}>

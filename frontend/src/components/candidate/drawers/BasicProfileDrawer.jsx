@@ -4,6 +4,7 @@ import {
   AlertIcon,
   Box,
   Button,
+  Checkbox,
   Drawer,
   DrawerBody,
   DrawerCloseButton,
@@ -33,6 +34,8 @@ const EMPTY_FORM = {
   lastWorkingDate: "",
   readyFromDate: "",
   plannedSabbaticalStartDate: "",
+  servingNotice: false,
+  servingNoticeLastWorkingDate: "",
 };
 
 const SITUATIONS = [
@@ -75,6 +78,8 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
       lastWorkingDate: profile?.lastWorkingDate || "",
       readyFromDate: profile?.readyFromDate || "",
       plannedSabbaticalStartDate: profile?.plannedSabbaticalStartDate || "",
+      servingNotice: profile?.servingNotice ?? false,
+      servingNoticeLastWorkingDate: profile?.servingNoticeLastWorkingDate || "",
     });
 
     setError("");
@@ -95,6 +100,8 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
       lastWorkingDate: "",
       readyFromDate: "",
       plannedSabbaticalStartDate: "",
+      servingNotice: false,
+      servingNoticeLastWorkingDate: "",
     }));
   }
 
@@ -131,6 +138,21 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
       !form.lastWorkingDate
     ) {
       return "Last working date is required.";
+    }
+
+    if (
+      form.employmentSituation === "CURRENTLY_EMPLOYED" &&
+      form.servingNotice &&
+      !form.servingNoticeLastWorkingDate
+    ) {
+      return "Please enter your last working date.";
+    }
+
+    if (
+      form.employmentSituation !== "CURRENTLY_EMPLOYED" &&
+      form.servingNotice
+    ) {
+      return "Serving notice is available only when currently employed.";
     }
 
     return null;
@@ -174,6 +196,14 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
         plannedSabbaticalStartDate:
           situation === "PLANNING_SABBATICAL"
             ? form.plannedSabbaticalStartDate || null
+            : null,
+
+        servingNotice:
+          situation === "CURRENTLY_EMPLOYED" ? form.servingNotice : false,
+
+        servingNoticeLastWorkingDate:
+          situation === "CURRENTLY_EMPLOYED" && form.servingNotice
+            ? form.servingNoticeLastWorkingDate
             : null,
       });
 
@@ -326,6 +356,59 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
                     </Select>
                   </FormControl>
 
+                  {form.employmentSituation === "CURRENTLY_EMPLOYED" && (
+                    <Box borderWidth="1px" borderRadius="md" p={4}>
+                      <Checkbox
+                        isChecked={form.servingNotice}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+
+                          setForm((current) => ({
+                            ...current,
+                            servingNotice: checked,
+                            servingNoticeLastWorkingDate: checked
+                              ? current.servingNoticeLastWorkingDate
+                              : "",
+                          }));
+                        }}
+                      >
+                        I am currently serving notice
+                      </Checkbox>
+
+                      {form.servingNotice && (
+                        <FormControl isRequired mt={3}>
+                          <FormLabel>Last working date</FormLabel>
+
+                          <Input
+                            type="date"
+                            value={form.servingNoticeLastWorkingDate}
+                            onChange={(e) =>
+                              updateField(
+                                "servingNoticeLastWorkingDate",
+                                e.target.value,
+                              )
+                            }
+                          />
+
+                          <FormHelperText>
+                            You remain Currently Employed until you confirm that
+                            you have left your employer.
+                          </FormHelperText>
+                        </FormControl>
+                      )}
+                    </Box>
+                  )}
+
+                  {profile?.servingNoticeDatePassed &&
+                    form.employmentSituation === "CURRENTLY_EMPLOYED" && (
+                      <Alert status="warning" borderRadius="md">
+                        <AlertIcon />
+                        Your last working date has passed. Please update your
+                        employment situation if you have now left your employer.
+                        Your status will not change until you update it.
+                      </Alert>
+                    )}
+
                   {reasonOptions.length > 0 && (
                     <FormControl isRequired>
                       <FormLabel>Reason</FormLabel>
@@ -349,6 +432,7 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
                   {form.employmentSituation === "IMPACTED_BY_LAYOFF" && (
                     <FormControl isRequired>
                       <FormLabel>Last working date</FormLabel>
+
                       <Input
                         type="date"
                         value={form.lastWorkingDate}
@@ -362,6 +446,7 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
                   {form.employmentSituation === "ON_SABBATICAL" && (
                     <FormControl>
                       <FormLabel>When are you ready to return?</FormLabel>
+
                       <Input
                         type="date"
                         value={form.readyFromDate}
@@ -369,6 +454,7 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
                           updateField("readyFromDate", e.target.value)
                         }
                       />
+
                       <FormHelperText>Optional</FormHelperText>
                     </FormControl>
                   )}
@@ -376,6 +462,7 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
                   {form.employmentSituation === "PLANNING_SABBATICAL" && (
                     <FormControl>
                       <FormLabel>Planned sabbatical start date</FormLabel>
+
                       <Input
                         type="date"
                         value={form.plannedSabbaticalStartDate}
@@ -386,6 +473,7 @@ function BasicProfileDrawer({ isOpen, onClose, profile, onSave }) {
                           )
                         }
                       />
+
                       <FormHelperText>Optional</FormHelperText>
                     </FormControl>
                   )}

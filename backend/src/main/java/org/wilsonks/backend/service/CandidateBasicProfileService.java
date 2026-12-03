@@ -1,3 +1,4 @@
+
 package org.wilsonks.backend.service;
 
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,38 @@ public class CandidateBasicProfileService {
         candidate.setReadyFromDate(request.readyFromDate());
         candidate.setPlannedSabbaticalStartDate(
                 request.plannedSabbaticalStartDate()
+        );
+
+        // Change 5: serving notice is separate from employment situation.
+        boolean servingNotice = Boolean.TRUE.equals(request.servingNotice());
+
+        if (request.employmentSituation()
+                != EmploymentSituation.CURRENTLY_EMPLOYED
+                && servingNotice) {
+            throw new IllegalArgumentException(
+                    "Serving notice is available only for candidates who are currently employed."
+            );
+        }
+
+        if (servingNotice
+                && request.servingNoticeLastWorkingDate() == null) {
+            throw new IllegalArgumentException(
+                    "Last working date is required when serving notice."
+            );
+        }
+
+        if (!servingNotice
+                && request.servingNoticeLastWorkingDate() != null) {
+            throw new IllegalArgumentException(
+                    "Last working date must be empty when not serving notice."
+            );
+        }
+
+        candidate.setServingNotice(servingNotice);
+        candidate.setServingNoticeLastWorkingDate(
+                servingNotice
+                        ? request.servingNoticeLastWorkingDate()
+                        : null
         );
 
         // Retain the legacy column for compatibility.

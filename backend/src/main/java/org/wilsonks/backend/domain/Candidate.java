@@ -1,3 +1,4 @@
+
 package org.wilsonks.backend.domain;
 
 import jakarta.persistence.*;
@@ -66,6 +67,14 @@ public class Candidate implements Persistable<UUID> {
 
     @Column(name = "planned_sabbatical_start_date")
     private LocalDate plannedSabbaticalStartDate;
+
+    // Serving notice is separate from the canonical employment situation.
+    // The candidate remains employed until they explicitly confirm departure.
+    @Column(name = "serving_notice")
+    private Boolean servingNotice = false;
+
+    @Column(name = "serving_notice_last_working_date")
+    private LocalDate servingNoticeLastWorkingDate;
 
     @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("displayOrder ASC")

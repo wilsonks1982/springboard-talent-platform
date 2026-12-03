@@ -50,7 +50,7 @@ function DocumentStatus({ label, present }) {
 
 export default function EmploymentVerificationCard({
   verification,
-  currentlyEmployed,
+  employmentSituation,
   onEdit,
 }) {
   const status =
@@ -72,7 +72,12 @@ export default function EmploymentVerificationCard({
     },
   ];
 
-  if (currentlyEmployed === false) {
+  const relievingLetterRequired = [
+    "IMPACTED_BY_LAYOFF",
+    "ON_SABBATICAL",
+  ].includes(employmentSituation);
+
+  if (relievingLetterRequired) {
     documents.push({
       label: "Relieving Letter",
       present: Boolean(verification?.relievingLetter),

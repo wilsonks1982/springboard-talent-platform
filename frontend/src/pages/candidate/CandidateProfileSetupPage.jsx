@@ -68,7 +68,7 @@ const SECTION_META = {
     number: "01",
     title: "Basic Profile",
     description: "Your personal and contact information",
-    weight: 20,
+    weight: 15,
     icon: FiUser,
   },
 
@@ -84,7 +84,7 @@ const SECTION_META = {
     number: "03",
     title: "Education",
     description: "Your academic background",
-    weight: 30,
+    weight: 15,
     icon: FiBookOpen,
   },
 
@@ -92,7 +92,7 @@ const SECTION_META = {
     number: "04",
     title: "Career direction",
     description: "Your career goals and direction",
-    weight: 15,
+    weight: 20,
     icon: FiTarget,
   },
 
@@ -100,7 +100,7 @@ const SECTION_META = {
     number: "05",
     title: "Professional snapshot",
     description: "How recruiters understand your professional profile",
-    weight: 10,
+    weight: 25,
     icon: FiLink2,
   },
 };

@@ -176,7 +176,7 @@ export default function EmploymentVerificationDrawer({
   isOpen,
   onClose,
   verification,
-  currentlyEmployed,
+  employmentSituation,
   onSave,
   onTriggerVerification,
   onUploadDocument,
@@ -230,6 +230,11 @@ export default function EmploymentVerificationDrawer({
   const verificationAlreadyTriggered = Boolean(
     verification?.verificationTriggeredAt,
   );
+
+  const relievingLetterRequired = [
+    "IMPACTED_BY_LAYOFF",
+    "ON_SABBATICAL",
+  ].includes(employmentSituation);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -362,7 +367,7 @@ export default function EmploymentVerificationDrawer({
                   uploadingType={uploadingType}
                 />
 
-                {currentlyEmployed === false && (
+                {relievingLetterRequired && (
                   <VerificationDocumentRow
                     label="Relieving Letter"
                     document={verification?.relievingLetter}

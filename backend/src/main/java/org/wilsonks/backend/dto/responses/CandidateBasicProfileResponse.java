@@ -1,3 +1,4 @@
+
 package org.wilsonks.backend.dto.responses;
 
 import org.wilsonks.backend.domain.Candidate;
@@ -5,6 +6,7 @@ import org.wilsonks.backend.domain.enums.EmploymentSituation;
 import org.wilsonks.backend.domain.enums.NonEmploymentReason;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 public record CandidateBasicProfileResponse(
 
@@ -21,7 +23,13 @@ public record CandidateBasicProfileResponse(
         NonEmploymentReason nonEmploymentReason,
         LocalDate lastWorkingDate,
         LocalDate readyFromDate,
-        LocalDate plannedSabbaticalStartDate
+        LocalDate plannedSabbaticalStartDate,
+
+        // Change 5: Serving notice details
+        Boolean servingNotice,
+        LocalDate servingNoticeLastWorkingDate,
+        Boolean servingNoticeDatePassed,
+        Boolean relievingLetterRequired
 
 ) {
 
@@ -44,7 +52,16 @@ public record CandidateBasicProfileResponse(
                 candidate.getNonEmploymentReason(),
                 candidate.getLastWorkingDate(),
                 candidate.getReadyFromDate(),
-                candidate.getPlannedSabbaticalStartDate()
+                candidate.getPlannedSabbaticalStartDate(),
+
+                Boolean.TRUE.equals(candidate.getServingNotice()),
+                candidate.getServingNoticeLastWorkingDate(),
+                Boolean.TRUE.equals(candidate.getServingNotice())
+                        && candidate.getServingNoticeLastWorkingDate() != null
+                        && candidate.getServingNoticeLastWorkingDate()
+                        .isBefore(LocalDate.now(ZoneId.of("Asia/Kolkata"))),
+                situation == EmploymentSituation.IMPACTED_BY_LAYOFF
+                        || situation == EmploymentSituation.ON_SABBATICAL
         );
     }
 

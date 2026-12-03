@@ -13,7 +13,6 @@ import PrivacyNoticePage from "../pages/legal/PrivacyNoticePage";
 import TermsOfUsePage from "../pages/legal/TermsOfUsePage";
 
 import CandidateLandingPage from "../pages/candidate/CandidateLandingPage";
-import CandidateProfilePage from "../pages/candidate/CandidateProfilePage";
 import CandidateProfileSetupPage from "../pages/candidate/CandidateProfileSetupPage";
 import AssessmentsPage from "../pages/candidate/AssessmentsPage";
 
@@ -89,11 +88,6 @@ export default function AppRoutes() {
         {/* Candidate workspace requires completed profile. */}
         <Route element={<CandidateProfileGate />}>
           <Route path={ROUTES.CANDIDATE} element={<CandidateLandingPage />} />
-
-          <Route
-            path={ROUTES.CANDIDATE_PROFILE}
-            element={<CandidateProfilePage />}
-          />
 
           <Route
             path={ROUTES.CANDIDATE_ASSESSMENTS}

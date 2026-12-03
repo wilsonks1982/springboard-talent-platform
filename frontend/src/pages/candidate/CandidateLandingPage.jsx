@@ -866,7 +866,7 @@ export default function CandidateLandingPage() {
 
                 <EmploymentVerificationCard
                   verification={employmentVerification}
-                  currentlyEmployed={basicProfile?.currentlyEmployed}
+                  employmentSituation={basicProfile?.employmentSituation}
                   onEdit={() => setEmploymentVerificationDrawerOpen(true)}
                 />
               </Stack>
@@ -959,7 +959,7 @@ export default function CandidateLandingPage() {
           isOpen={employmentVerificationDrawerOpen}
           onClose={() => setEmploymentVerificationDrawerOpen(false)}
           verification={employmentVerification}
-          currentlyEmployed={basicProfile?.currentlyEmployed}
+          employmentSituation={basicProfile?.employmentSituation}
           onSave={handleSaveEmploymentVerification}
           onTriggerVerification={handleTriggerEmploymentVerification}
           onUploadDocument={handleUploadEmploymentDocument}
