@@ -366,10 +366,7 @@ export default function LoginPage() {
                         color="brand.500"
                         fontWeight="700"
                         mb={2}
-                        onClick={() => {
-                          // Keep this visually available without
-                          // introducing a route that does not exist yet.
-                        }}
+                        onClick={() => navigate("/forgot-password")}
                       >
                         Forgot password?
                       </Link>

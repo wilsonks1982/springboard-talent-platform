@@ -10,4 +10,6 @@ export const authApi = {
   resendEmail: () => api.post("/auth/email/resend"),
   sendOtp: () => api.post("/auth/phone/send-otp"),
   verifyOtp: (payload) => api.post("/auth/phone/verify-otp", payload),
+  requestPasswordReset: (payload) => api.post("/auth/password/forgot", payload),
+  resetPassword: (payload) => api.post("/auth/password/reset", payload),
 };

@@ -9,9 +9,12 @@ import org.springframework.web.bind.annotation.*;
 import org.wilsonks.backend.domain.enums.VerificationChannel;
 import org.wilsonks.backend.domain.enums.VerificationPurpose;
 import org.wilsonks.backend.dto.*;
+import org.wilsonks.backend.dto.requests.ForgotPasswordRequest;
+import org.wilsonks.backend.dto.requests.ResetPasswordRequest;
 import org.wilsonks.backend.service.AuthService;
 import org.wilsonks.backend.service.RegistrationStatusService;
 import org.wilsonks.backend.service.VerificationService;
+import org.wilsonks.backend.service.PasswordResetService;
 
 import java.util.*;
 
@@ -23,6 +26,7 @@ public class AuthController {
     private final AuthService auth;
     private final VerificationService verification;
     private final RegistrationStatusService status;
+    private final PasswordResetService passwordResetService;
 
     @GetMapping("/version")
     public ResponseEntity<String> getVersion() {
@@ -38,6 +42,19 @@ public class AuthController {
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest loginRequest){
         return auth.login(loginRequest);
+    }
+
+
+    @PostMapping("/password/forgot")
+    public Map<String, String> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResetService.requestPasswordReset(request);
+        return Map.of("message", "If an account exists for that email address, a password reset link has been sent.");
+    }
+
+    @PostMapping("/password/reset")
+    public Map<String, String> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request);
+        return Map.of("message", "Your password has been reset successfully. You can now sign in.");
     }
 
     @GetMapping("/me")

@@ -9,6 +9,8 @@ import CandidateProfileGate from "./CandidateProfileGate";
 
 import PublicLandingPage from "../pages/PublicLandingPage";
 import LoginPage from "../pages/LoginPage";
+import ForgotPasswordPage from "../pages/ForgotPasswordPage";
+import ResetPasswordPage from "../pages/ResetPasswordPage";
 import PrivacyNoticePage from "../pages/legal/PrivacyNoticePage";
 import TermsOfUsePage from "../pages/legal/TermsOfUsePage";
 
@@ -36,6 +38,8 @@ export default function AppRoutes() {
           These remain accessible whether or not a user is signed in.
       ===================================================== */}
 
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/privacy" element={<PrivacyNoticePage />} />
       <Route path="/terms" element={<TermsOfUsePage />} />
 
