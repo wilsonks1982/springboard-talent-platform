@@ -28,6 +28,7 @@ public class AuthService {
     private final JwtService jwt;
     private final VerificationService verification;
     private final CandidatesRepository candidatesRepo;
+    private final LoginAttemptService loginAttemptService;
 
     @Transactional
     public RegisterResponse register(RegisterRequest registerRequest){
@@ -43,10 +44,7 @@ public class AuthService {
             log.warn("Password and confirm password do not match for email: {}", email);
             throw new IllegalArgumentException("Passwords do not match.");
         }
-        if(!registerRequest.password().matches(".*\\d.*")) {
-            log.warn("Password does not contain a number for email: {}", email);
-            throw new IllegalArgumentException("Password must contain at least one number.");
-        }
+        validatePasswordPolicy(registerRequest.password());
         if(usersRepo.existsByEmailIgnoreCase(email)) {
             log.warn("An account with this email already exists: {}", email);
             throw new IllegalArgumentException("An account with this email already exists.");
@@ -107,6 +105,28 @@ public class AuthService {
 
         return RegisterResponse.of(user, token, jwt.expires(), "VERIFICATION_PENDING");
 
+    }
+
+    private void validatePasswordPolicy(String password) {
+        if (password == null || password.length() < 8 || password.length() > 100) {
+            throw new IllegalArgumentException("Password must be between 8 and 100 characters.");
+        }
+        if (!password.matches(".*[A-Za-z].*")) {
+            throw new IllegalArgumentException("Password must contain at least one letter.");
+        }
+        if (!password.matches(".*\\d.*")) {
+            throw new IllegalArgumentException("Password must contain at least one number.");
+        }
+
+        String normalized = password.toLowerCase(Locale.ROOT);
+        java.util.Set<String> commonPasswords = java.util.Set.of(
+                "password", "password1", "password123", "12345678", "123456789",
+                "qwerty123", "qwerty1234", "abc12345", "welcome123", "admin123",
+                "letmein123", "iloveyou", "passw0rd", "welcome1", "changeme1"
+        );
+        if (commonPasswords.contains(normalized)) {
+            throw new IllegalArgumentException("Please choose a less common password.");
+        }
     }
 
     private boolean isCurrentlyEmployed(EmploymentSituation situation) {
@@ -197,9 +217,38 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest loginRequest){
-        User user= usersRepo.findByEmailIgnoreCase(loginRequest.email().trim().toLowerCase()).orElseThrow(()->new BadCredentialsException("Invalid email or password."));
+        String email = loginRequest.email().trim().toLowerCase(Locale.ROOT);
+        User user = usersRepo.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password."));
 
-        if(!encoder.matches(loginRequest.password(),user.getPasswordHash()))throw new BadCredentialsException("Invalid email or password.");
+        java.time.OffsetDateTime now = java.time.OffsetDateTime.now();
+        java.time.OffsetDateTime lockedUntil = user.getLockedUntil();
+        if (lockedUntil != null && lockedUntil.isAfter(now)) {
+            long minutesRemaining = Math.max(1,
+                    java.time.Duration.between(now, lockedUntil).toMinutes() + 1);
+            throw new BadCredentialsException(
+                    "Account temporarily locked. Please try again in "
+                            + minutesRemaining + " minute(s)."
+            );
+        }
+
+        if (!encoder.matches(loginRequest.password(), user.getPasswordHash())) {
+            // Separate transaction ensures the failed attempt is committed even
+            // though this method returns an authentication exception.
+            loginAttemptService.recordFailedAttempt(user.getUserId());
+
+            // The fifth failed attempt starts the 15-minute lock immediately.
+            User refreshedUser = usersRepo.findById(user.getUserId()).orElse(user);
+            if (refreshedUser.getLockedUntil() != null
+                    && refreshedUser.getLockedUntil().isAfter(java.time.OffsetDateTime.now())) {
+                throw new BadCredentialsException(
+                        "Account locked after 5 unsuccessful attempts. Please try again in 15 minutes."
+                );
+            }
+            throw new BadCredentialsException("Invalid email or password.");
+        }
+
+        loginAttemptService.clearFailedAttempts(user.getUserId());
 
         return new LoginResponse(
                 jwt.generate(user.getUserId(),user.getRole().name()),
@@ -207,7 +256,6 @@ public class AuthService {
                 jwt.expires(),
                 UserResponse.of(user)
         );
-
     }
 
     public UserResponse me(UUID id){

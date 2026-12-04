@@ -11,6 +11,7 @@ import {
   HStack,
   Icon,
   Input,
+  IconButton,
   Radio,
   RadioGroup,
   Select,
@@ -29,6 +30,8 @@ import {
   MapPin,
   ShieldCheck,
   User,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 import RegistrationLayout from "../../components/RegistrationLayout";
@@ -80,6 +83,8 @@ export default function OnboardingPage() {
 
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [servingNotice, setServingNotice] = useState(false);
   const [servingNoticeLastWorkingDate, setServingNoticeLastWorkingDate] =
     useState("");
@@ -562,13 +567,29 @@ export default function OnboardingPage() {
                 Password
               </FormLabel>
 
-              <Input
-                type="password"
-                placeholder="Minimum 8 characters"
-                value={account.password}
-                onChange={(e) => handleFieldChange("password", e.target.value)}
-                {...inputProps}
-              />
+              <HStack spacing={0}>
+                <Input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Minimum 8 characters; include a letter and number"
+                  value={account.password}
+                  onChange={(e) =>
+                    handleFieldChange("password", e.target.value)
+                  }
+                  borderRightRadius={0}
+                  {...inputProps}
+                />
+                <IconButton
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  icon={<Icon as={showPassword ? EyeOff : Eye} />}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  variant="outline"
+                  borderLeftRadius={0}
+                  borderColor="cream.400"
+                  height="46px"
+                  minW="46px"
+                />
+              </HStack>
 
               {errors.password && (
                 <FormErrorMessage fontSize="xs">
@@ -588,15 +609,33 @@ export default function OnboardingPage() {
                 Confirm Password
               </FormLabel>
 
-              <Input
-                type="password"
-                placeholder="Re-enter your password"
-                value={account.confirmPassword}
-                onChange={(e) =>
-                  handleFieldChange("confirmPassword", e.target.value)
-                }
-                {...inputProps}
-              />
+              <HStack spacing={0}>
+                <Input
+                  type={showConfirmPassword ? "text" : "password"}
+                  placeholder="Re-enter your password"
+                  value={account.confirmPassword}
+                  onChange={(e) =>
+                    handleFieldChange("confirmPassword", e.target.value)
+                  }
+                  borderRightRadius={0}
+                  {...inputProps}
+                />
+                <IconButton
+                  type="button"
+                  aria-label={
+                    showConfirmPassword
+                      ? "Hide confirm password"
+                      : "Show confirm password"
+                  }
+                  icon={<Icon as={showConfirmPassword ? EyeOff : Eye} />}
+                  onClick={() => setShowConfirmPassword((visible) => !visible)}
+                  variant="outline"
+                  borderLeftRadius={0}
+                  borderColor="cream.400"
+                  height="46px"
+                  minW="46px"
+                />
+              </HStack>
 
               {errors.confirmPassword && (
                 <FormErrorMessage fontSize="xs">

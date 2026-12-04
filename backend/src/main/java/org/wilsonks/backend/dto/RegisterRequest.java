@@ -11,7 +11,7 @@ public record RegisterRequest(
         @NotBlank @Email String email,
         @NotBlank @Pattern(regexp="^\\+?[0-9]{7,15}$") String phone,
         @NotBlank String city,
-        @NotBlank @Size(min=8,max=100) String password,
+        @NotBlank @Size(min=8,max=100) @Pattern(regexp="^(?=.*[A-Za-z])(?=.*\\d).+$", message="Password must contain at least one letter and one number.") String password,
         @NotBlank String confirmPassword,
         @NotNull EmploymentSituation employmentSituation,
         NonEmploymentReason nonEmploymentReason,

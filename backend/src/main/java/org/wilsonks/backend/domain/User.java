@@ -57,6 +57,14 @@ public class User {
     @Column(name="updated_at",nullable=false)
     private OffsetDateTime updatedAt;
 
+    // Login protection: nullable columns allow Hibernate ddl-auto=update
+    // to add them safely to existing users rows.
+    @Column(name="failed_login_attempts")
+    private Integer failedLoginAttempts = 0;
+
+    @Column(name="locked_until")
+    private OffsetDateTime lockedUntil;
+
     @OneToOne(mappedBy = "user", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private Candidate candidate;
 
