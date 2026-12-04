@@ -20,6 +20,7 @@ import AssessmentsPage from "../pages/candidate/AssessmentsPage";
 
 import WelcomePage from "../pages/registration/WelcomePage";
 import OnboardingPage from "../pages/registration/OnboardingPage";
+import EmailVerificationPage from "../pages/registration/EmailVerificationPage";
 import NdaPage from "../pages/registration/NdaPage";
 import ConfirmationPage from "../pages/registration/ConfirmationPage";
 
@@ -68,6 +69,11 @@ export default function AppRoutes() {
         <Route path={ROUTES.REGISTER_WELCOME} element={<WelcomePage />} />
 
         <Route path={ROUTES.REGISTER_ONBOARDING} element={<OnboardingPage />} />
+
+        <Route
+          path={ROUTES.REGISTER_VERIFICATION}
+          element={<EmailVerificationPage />}
+        />
 
         <Route path={ROUTES.REGISTER_NDA} element={<NdaPage />} />
 

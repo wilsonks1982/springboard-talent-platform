@@ -101,9 +101,18 @@ public class AuthService {
 
         log.info("User and candidate registered successfully with ID: {}", user.getUserId());
 
-        String token=jwt.generate(user.getUserId(),user.getRole().name());
+        // Send the first email verification code immediately after registration.
+        verification.createEmail(user);
 
-        return RegisterResponse.of(user, token, jwt.expires(), "VERIFICATION_PENDING");
+        // Return a restricted token, not a normal application access token.
+        String token = jwt.generatePendingVerification(user.getUserId());
+
+        return RegisterResponse.of(
+                user,
+                token,
+                jwt.pendingExpires(),
+                "VERIFICATION_PENDING"
+        );
 
     }
 
@@ -250,8 +259,39 @@ public class AuthService {
 
         loginAttemptService.clearFailedAttempts(user.getUserId());
 
+        if ("CANDIDATE".equals(user.getRole().name())
+                && !user.isEmailVerified()) {
+
+            return new LoginResponse(
+                    jwt.generatePendingVerification(user.getUserId()),
+                    "Bearer",
+                    jwt.pendingExpires(),
+                    UserResponse.of(user)
+            );
+        }
+
         return new LoginResponse(
-                jwt.generate(user.getUserId(),user.getRole().name()),
+                jwt.generate(user.getUserId(), user.getRole().name()),
+                "Bearer",
+                jwt.expires(),
+                UserResponse.of(user)
+        );
+    }
+
+    public LoginResponse authenticatedSession(UUID userId) {
+        User user = usersRepo.findById(userId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("User not found.")
+                );
+
+        if (!user.isEmailVerified()) {
+            throw new IllegalStateException(
+                    "Email verification is required."
+            );
+        }
+
+        return new LoginResponse(
+                jwt.generate(user.getUserId(), user.getRole().name()),
                 "Bearer",
                 jwt.expires(),
                 UserResponse.of(user)

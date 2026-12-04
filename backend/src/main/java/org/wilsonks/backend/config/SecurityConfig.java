@@ -14,6 +14,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.wilsonks.backend.security.JwtFilter;
+import org.springframework.security.authorization.AuthorizationDecision;
 
 @Configuration
 @EnableWebSecurity
@@ -97,8 +98,28 @@ public class SecurityConfig {
                                 "/actuator/health"
                         ).permitAll()
 
-                        // Everything else requires authentication
-                        .anyRequest().authenticated()
+                        .requestMatchers(
+                                "/api/v1/auth/email/verify",
+                                "/api/v1/auth/email/resend"
+                        ).hasRole("PENDING_VERIFICATION")
+
+                        .anyRequest().access((authentication, context) -> {
+                            var authn = authentication.get();
+
+                            boolean authenticated = authn != null && authn.isAuthenticated();
+
+                            boolean isPendingVerification = authenticated
+                                    && authn.getAuthorities().stream()
+                                    .anyMatch(authority ->
+                                            "ROLE_PENDING_VERIFICATION".equals(
+                                                    authority.getAuthority()
+                                            )
+                                    );
+
+                            return new AuthorizationDecision(
+                                    authenticated && !isPendingVerification
+                            );
+                        })
                 )
 
                 // Disable form login

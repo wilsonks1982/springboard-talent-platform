@@ -1,3 +1,4 @@
+
 package org.wilsonks.backend.service;
 
 import lombok.extern.slf4j.Slf4j;
@@ -13,88 +14,215 @@ import org.wilsonks.backend.repository.CodesRepository;
 import org.wilsonks.backend.repository.UsersRepository;
 
 import java.security.SecureRandom;
-import java.time.*;
-import java.util.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.UUID;
 
 @Service
 @Slf4j
 public class VerificationService {
+
     private final CodesRepository codes;
     private final UsersRepository users;
     private final PasswordEncoder enc;
     private final NotificationService.Email email;
     private final NotificationService.Sms sms;
-    private final int minutes,max;
-    private final Random random=new SecureRandom();
+
+    private final int emailExpiryMinutes;
+    private final int phoneExpiryMinutes;
+    private final int maxAttempts;
+    private final int resendCooldownSeconds;
+
+    private final SecureRandom random = new SecureRandom();
 
     public VerificationService(
-            CodesRepository c,
-            UsersRepository u,
-            PasswordEncoder e,
-            NotificationService.Email em,
-            NotificationService.Sms sm,
-            @Value("${app.verification.expiry-minutes}")int m,
-            @Value("${app.verification.max-attempts}")int max){
-        codes=c;
-        users=u;
-        enc=e;
-        email=em;
-        sms=sm;
-        minutes=m;
-        this.max=max;
-    }
-
-
-    @Transactional
-    public void resendEmail(UUID id){
-        createEmail(users.findById(id).orElseThrow());
-    }
-
-    @Transactional
-    public void createEmail(User u){
-        send(u, VerificationChannel.EMAIL,VerificationPurpose.EMAIL_VERIFICATION,email);
+            CodesRepository codes,
+            UsersRepository users,
+            PasswordEncoder enc,
+            NotificationService.Email email,
+            NotificationService.Sms sms,
+            @Value("${app.verification.email-expiry-minutes:20}")
+            int emailExpiryMinutes,
+            @Value("${app.verification.phone-expiry-minutes:10}")
+            int phoneExpiryMinutes,
+            @Value("${app.verification.max-attempts:5}")
+            int maxAttempts,
+            @Value("${app.verification.resend-cooldown-seconds:60}")
+            int resendCooldownSeconds
+    ) {
+        this.codes = codes;
+        this.users = users;
+        this.enc = enc;
+        this.email = email;
+        this.sms = sms;
+        this.emailExpiryMinutes = emailExpiryMinutes;
+        this.phoneExpiryMinutes = phoneExpiryMinutes;
+        this.maxAttempts = maxAttempts;
+        this.resendCooldownSeconds = resendCooldownSeconds;
     }
 
     @Transactional
-    public void sendOtp(UUID id){
-        User u=users.findById(id).orElseThrow();
-        send(u,VerificationChannel.PHONE,VerificationPurpose.PHONE_VERIFICATION,sms);
-    }
-
-    private void send(User u, VerificationChannel ch, VerificationPurpose purpose, Object provider){
-//        String code="%06d".formatted(random.nextInt(1_000_000));
-        String code = "%06d".formatted(333333);
-        if(VerificationChannel.EMAIL == ch ) {
-            code = "%06d".formatted(222222);
+    public void createEmail(User user) {
+        if (user.isEmailVerified()) {
+            throw new IllegalStateException("Email address is already verified.");
         }
 
-        VerificationCode v=new VerificationCode();
-        v.setUser(u);
-        v.setChannel(ch);
-        v.setPurpose(purpose);
-        v.setCodeHash(enc.encode(code));
-        v.setExpiresAt(Instant.now().plus(minutes,java.time.temporal.ChronoUnit.MINUTES));
-        codes.save(v);
-
-        if(provider instanceof NotificationService.Email e) e.send(u.getEmail(),code);
-        else ((NotificationService.Sms)provider).send(u.getPhone(),code);
-        log.info("Sent verification code to user {} via {} for purpose {}",u.getUserId(),ch,purpose);
+        send(
+                user,
+                VerificationChannel.EMAIL,
+                VerificationPurpose.EMAIL_VERIFICATION,
+                email
+        );
     }
 
     @Transactional
-    public void verify(UUID id,VerificationChannel ch,VerificationPurpose p,String raw){
-        VerificationCode v=codes.findFirstByUserUserIdAndChannelAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(id,ch,p).orElseThrow(()->new IllegalArgumentException("Verification code not found."));
+    public void resendEmail(UUID userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
-        if(v.expired())throw new IllegalArgumentException("Verification code has expired.");
-        if(v.getAttemptCount()>=max)throw new IllegalArgumentException("Too many verification attempts.");
-        v.increment();
+        if (user.isEmailVerified()) {
+            throw new IllegalStateException("Email address is already verified.");
+        }
 
-        if(!enc.matches(raw,v.getCodeHash()))throw new IllegalArgumentException("Invalid verification code.");
-        v.consume();
-        User u=users.findById(id).orElseThrow();
+        codes.findFirstByUserUserIdAndChannelAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(
+                userId,
+                VerificationChannel.EMAIL,
+                VerificationPurpose.EMAIL_VERIFICATION
+        ).ifPresent(previousCode -> {
+            Instant createdAt = previousCode.getCreatedAt();
 
-        if(ch==VerificationChannel.EMAIL)u.setEmailVerified(true);
-        else u.setPhoneVerified(true);
+            if (createdAt != null) {
+                long elapsedSeconds = Duration.between(
+                        createdAt,
+                        Instant.now()
+                ).getSeconds();
+
+                if (elapsedSeconds < resendCooldownSeconds) {
+                    long remainingSeconds =
+                            resendCooldownSeconds - elapsedSeconds;
+
+                    throw new IllegalStateException(
+                            "Please wait " + remainingSeconds
+                                    + " seconds before requesting another code."
+                    );
+                }
+            }
+        });
+
+        send(
+                user,
+                VerificationChannel.EMAIL,
+                VerificationPurpose.EMAIL_VERIFICATION,
+                email
+        );
+    }
+
+    @Transactional
+    public void sendOtp(UUID userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+
+        send(
+                user,
+                VerificationChannel.PHONE,
+                VerificationPurpose.PHONE_VERIFICATION,
+                sms
+        );
+    }
+
+    private void send(
+            User user,
+            VerificationChannel channel,
+            VerificationPurpose purpose,
+            Object provider
+    ) {
+        // Generate a cryptographically secure six-digit code.
+        String code = String.format(
+                Locale.ROOT,
+                "%06d",
+                random.nextInt(1_000_000)
+        );
+
+        int expiryMinutes = channel == VerificationChannel.EMAIL
+                ? emailExpiryMinutes
+                : phoneExpiryMinutes;
+
+        VerificationCode verificationCode = new VerificationCode();
+        verificationCode.setUser(user);
+        verificationCode.setChannel(channel);
+        verificationCode.setPurpose(purpose);
+        verificationCode.setCodeHash(enc.encode(code));
+        verificationCode.setExpiresAt(
+                Instant.now().plusSeconds(expiryMinutes * 60L)
+        );
+
+        codes.save(verificationCode);
+
+        if (provider instanceof NotificationService.Email emailProvider) {
+            emailProvider.send(user.getEmail(), code);
+        } else if (provider instanceof NotificationService.Sms smsProvider) {
+            smsProvider.send(user.getPhone(), code);
+        } else {
+            throw new IllegalArgumentException(
+                    "Unsupported verification notification provider."
+            );
+        }
+
+        // Never log the actual verification code.
+        log.info(
+                "Sent verification code to user {} via {} for purpose {}",
+                user.getUserId(),
+                channel,
+                purpose
+        );
+    }
+
+    @Transactional
+    public void verify(
+            UUID userId,
+            VerificationChannel channel,
+            VerificationPurpose purpose,
+            String rawCode
+    ) {
+        VerificationCode verificationCode =
+                codes.findFirstByUserUserIdAndChannelAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(
+                        userId,
+                        channel,
+                        purpose
+                ).orElseThrow(() ->
+                        new IllegalArgumentException("Verification code not found.")
+                );
+
+        if (verificationCode.expired()) {
+            throw new IllegalArgumentException(
+                    "Verification code has expired."
+            );
+        }
+
+        if (verificationCode.getAttemptCount() >= maxAttempts) {
+            throw new IllegalArgumentException(
+                    "Too many verification attempts."
+            );
+        }
+
+        verificationCode.increment();
+
+        if (!enc.matches(rawCode, verificationCode.getCodeHash())) {
+            throw new IllegalArgumentException(
+                    "Invalid verification code."
+            );
+        }
+
+        verificationCode.consume();
+
+        User user = users.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+
+        if (channel == VerificationChannel.EMAIL) {
+            user.setEmailVerified(true);
+        } else {
+            user.setPhoneVerified(true);
+        }
     }
 }
-

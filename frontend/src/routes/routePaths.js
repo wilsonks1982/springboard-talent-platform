@@ -16,6 +16,7 @@ export const ROUTES = {
 
   REGISTER_WELCOME: "/register/welcome",
   REGISTER_ONBOARDING: "/register/onboarding",
+  REGISTER_VERIFICATION: "/register/verification",
   REGISTER_NDA: "/register/nda",
   REGISTER_CONFIRMATION: "/register/confirmation",
 

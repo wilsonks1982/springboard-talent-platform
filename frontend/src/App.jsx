@@ -6,6 +6,18 @@ import AppRoutes from "./routes/AppRoutes";
 import { authApi } from "./api/authApi";
 import { setAuth, setAuthReady, clearAuth } from "./store/authSlice";
 
+function isPendingVerificationToken(token) {
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+
+    return payload.token_type === "PENDING_EMAIL_VERIFICATION";
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const dispatch = useDispatch();
   const { accessToken, authReady } = useSelector((state) => state.auth);
@@ -17,6 +29,15 @@ export default function App() {
       if (!accessToken) {
         if (active) {
           dispatch(clearAuth());
+          dispatch(setAuthReady(true));
+        }
+        return;
+      }
+
+      // IMPORTANT: Keep pending verification token.
+      // Do not call /auth/me with this token.
+      if (isPendingVerificationToken(accessToken)) {
+        if (active) {
           dispatch(setAuthReady(true));
         }
         return;

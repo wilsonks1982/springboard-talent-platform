@@ -74,14 +74,21 @@ public class AuthController {
 
 
     @PostMapping("/email/verify")
-    public Map<String,Object> verifyEmail(Authentication a,@Valid @RequestBody Code c){
+    public LoginResponse verifyEmail(
+            Authentication authentication,
+            @Valid @RequestBody Code code
+    ) {
+        UUID userId = (UUID) authentication.getPrincipal();
+
         verification.verify(
-                (UUID)a.getPrincipal(),
+                userId,
                 VerificationChannel.EMAIL,
                 VerificationPurpose.EMAIL_VERIFICATION,
-                c.code()
+                code.code()
         );
-        return Map.of("verified",true,"emailVerified",true);
+
+        // Verification succeeded. Return a normal authenticated session.
+        return auth.authenticatedSession(userId);
     }
 
     @PostMapping("/email/resend")

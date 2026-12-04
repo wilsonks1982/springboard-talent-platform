@@ -39,6 +39,23 @@ import { setAuth } from "../store/authSlice";
 import BrandMark from "../components/brand/BrandMark";
 import BrandWordmark from "../components/brand/BrandWordmark";
 
+function isPendingVerificationToken(token) {
+  if (!token) return false;
+
+  try {
+    const payloadPart = token.split(".")[1];
+    if (!payloadPart) return false;
+
+    const normalized = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    const payload = JSON.parse(window.atob(padded));
+
+    return payload.token_type === "PENDING_EMAIL_VERIFICATION";
+  } catch {
+    return false;
+  }
+}
+
 function Benefit({ children }) {
   return (
     <HStack spacing={3} align="start">
@@ -88,14 +105,20 @@ export default function LoginPage() {
         password,
       });
 
+      const session = response.data;
+      const accessToken = session.accessToken;
+      const pendingVerification = isPendingVerificationToken(accessToken);
+
       dispatch(
         setAuth({
-          accessToken: response.data.accessToken,
-          user: response.data.user,
+          accessToken,
+          user: session.userResponse || null,
         }),
       );
 
-      navigate("/candidate", { replace: true });
+      navigate(pendingVerification ? "/register/verification" : "/candidate", {
+        replace: true,
+      });
     } catch (e) {
       setError(e.response?.data?.message || "Invalid email or password.");
     } finally {

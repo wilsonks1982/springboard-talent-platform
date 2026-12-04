@@ -228,6 +228,8 @@ export default function OnboardingPage() {
 
       dispatch(setUserId(response.data.userId));
 
+      // Registration returns a restricted pending-verification token.
+      // Do not grant access to NDA or candidate features until email is verified.
       dispatch(
         setAuth({
           accessToken: response.data.accessToken,
@@ -235,14 +237,14 @@ export default function OnboardingPage() {
             id: response.data.userId,
             email: response.data.email,
             phone: response.data.phone,
-            emailVerified: response.data.emailVerified,
+            emailVerified: false,
             phoneVerified: response.data.phoneVerified,
           },
         }),
       );
 
-      dispatch(setStep("NDA"));
-      navigate("/register/nda");
+      dispatch(setStep("VERIFICATION"));
+      navigate("/register/verification");
     } catch (e) {
       dispatch(
         setError(e.response?.data?.message || "Unable to create your account."),

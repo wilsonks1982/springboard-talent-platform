@@ -15,13 +15,16 @@ public class JwtService {
     private final SecretKey key;
     private final Duration ttl;
     private final String issuer;
+    private final Duration pendingVerificationTtl;
 
     public JwtService(@Value("${app.jwt.secret}")String s,
                       @Value("${app.jwt.access-token-minutes}")long m,
+                      @Value("${app.jwt.pending-verification-minutes:30}") long pendingMinutes,
                       @Value("${app.jwt.issuer}")String i){
 
         key=Keys.hmacShaKeyFor(Decoders.BASE64.decode(s));
         ttl=Duration.ofMinutes(m);
+        pendingVerificationTtl = Duration.ofMinutes(pendingMinutes);
         issuer=i;
     }
 
@@ -47,5 +50,22 @@ public class JwtService {
 
     public long expires(){
         return ttl.toSeconds();
+    }
+
+    public String generatePendingVerification(UUID id) {
+        Instant now = Instant.now();
+
+        return Jwts.builder()
+                .subject(id.toString())
+                .issuer(issuer)
+                .claim("token_type", "PENDING_EMAIL_VERIFICATION")
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(pendingVerificationTtl)))
+                .signWith(key)
+                .compact();
+    }
+
+    public long pendingExpires() {
+        return pendingVerificationTtl.toSeconds();
     }
 }

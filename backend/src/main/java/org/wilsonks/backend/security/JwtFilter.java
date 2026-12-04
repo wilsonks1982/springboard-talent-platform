@@ -40,13 +40,29 @@ public class JwtFilter extends OncePerRequestFilter {
                 String token = authHeader.substring(7);
                 var claims = jwtService.parse(token);
                 UUID id = UUID.fromString(claims.getSubject());
-                String role = claims.get("role", String.class);
+                String tokenType = claims.get("token_type", String.class);
 
-                var authorities = role == null
-                        ? List.<SimpleGrantedAuthority>of()
-                        : List.of(new SimpleGrantedAuthority("ROLE_" + role));
+                List<SimpleGrantedAuthority> authorities;
 
-                var authentication = new UsernamePasswordAuthenticationToken(id, null, authorities);
+                if ("PENDING_EMAIL_VERIFICATION".equals(tokenType)) {
+                    authorities = List.of(
+                            new SimpleGrantedAuthority("ROLE_PENDING_VERIFICATION")
+                    );
+                } else {
+                    String role = claims.get("role", String.class);
+
+                    authorities = role == null
+                            ? List.of()
+                            : List.of(new SimpleGrantedAuthority("ROLE_" + role));
+                }
+
+                var authentication =
+                        new UsernamePasswordAuthenticationToken(
+                                id,
+                                null,
+                                authorities
+                        );
+
                 SecurityContextHolder.getContext().setAuthentication(authentication);
 
                 log.debug("JWT validated for user: {}", id);

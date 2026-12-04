@@ -6,8 +6,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${SMTP_USERNAME}
-    password: ${SMTP_PASSWORD}
+    username: ${SMTP_USERNAME:springboardtalentpartners@gmail.com}
+    password: ${SMTP_PASSWORD:app-password}
     properties:
       mail:
         smtp:
@@ -45,10 +45,13 @@ app:
   jwt:
     secret: ${JWT_SECRET:VGhpc0lzQURldmVsb3BtZW50S2V5Rm9yU2JUb25seV9DaGFuZ2VNZQ==}
     access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:2880} # 48 hours
+    pending-verification-minutes: ${JWT_PENDING_VERIFICATION_MINUTES:30}
     issuer: ${JWT_ISSUER:springboard-talent}
   verification:
-    expiry-minutes: ${VERIFICATION_EXPIRY_MINUTES:10}
+    email-expiry-minutes: ${EMAIL_VERIFICATION_EXPIRY_MINUTES:20}
+    phone-expiry-minutes: ${PHONE_VERIFICATION_EXPIRY_MINUTES:10}
     max-attempts: ${VERIFICATION_MAX_ATTEMPTS:5}
+    resend-cooldown-seconds: ${VERIFICATION_RESEND_COOLDOWN_SECONDS:60}
   password-reset:
     frontend-base-url: ${PASSWORD_RESET_FRONTEND_URL:http://localhost:3000}
     expiry-minutes: ${PASSWORD_RESET_EXPIRY_MINUTES:30}
