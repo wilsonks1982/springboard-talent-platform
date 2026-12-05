@@ -33,6 +33,12 @@ management:
         enabled: true
 
 app:
+  whatsapp:
+    graph-api-version: ${META_WA_GRAPH_API_VERSION:v27.0}
+    phone-number-id: ${META_WA_PHONE_NUMBER_ID:}
+    access-token: ${META_WA_ACCESS_TOKEN:}
+    template-name: ${META_WA_TEMPLATE_NAME:}
+    template-language: ${META_WA_TEMPLATE_LANGUAGE:en_US}
   storage:
     upload-dir: ${STORAGE_UPLOAD_DIR:${user.home}/springboard-uploads}
     max-file-size: ${STORAGE_MAX_FILE_SIZE:5242880} # 5MB

@@ -29,6 +29,8 @@ import EmployerRegistrationPage from "../pages/employer/EmployerRegistrationPage
 import EmployerEngagementSetupPage from "../pages/employer/EmployerEngagementSetupPage";
 import EmployerLandingPage from "../pages/employer/EmployerLandingPage";
 
+import WhatsAppVerificationPage from "../pages/registration/WhatsAppVerificationPage";
+
 import { ROUTES } from "./routePaths";
 
 export default function AppRoutes() {
@@ -73,6 +75,11 @@ export default function AppRoutes() {
         <Route
           path={ROUTES.REGISTER_VERIFICATION}
           element={<EmailVerificationPage />}
+        />
+
+        <Route
+          path="/register/whatsapp-verification"
+          element={<WhatsAppVerificationPage />}
         />
 
         <Route path={ROUTES.REGISTER_NDA} element={<NdaPage />} />

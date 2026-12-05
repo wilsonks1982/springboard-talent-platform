@@ -114,5 +114,40 @@ public class AuthController {
         );
         return Map.of("verified",true,"phoneVerified",true);
     }
+
+
+    @PostMapping("/whatsapp/send-otp")
+    public Map<String, Object> sendWhatsAppOtp(Authentication authentication) {
+
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        verification.sendWhatsAppOtp(userId);
+
+        return Map.of(
+                "message", "WhatsApp verification code sent",
+                "expiresInSeconds", 600
+        );
+    }
+
+    @PostMapping("/whatsapp/verify-otp")
+    public Map<String, Object> verifyWhatsAppOtp(
+            Authentication authentication,
+            @Valid @RequestBody Code request) {
+
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        verification.verify(
+                userId,
+                VerificationChannel.WHATSAPP,
+                VerificationPurpose.WHATSAPP_VERIFICATION,
+                request.code()
+        );
+
+        return Map.of(
+                "verified", true,
+                "whatsappVerified", true
+        );
+    }
+
 }
 

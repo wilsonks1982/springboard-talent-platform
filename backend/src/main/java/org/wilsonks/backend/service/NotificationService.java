@@ -17,13 +17,17 @@ public final class NotificationService {
         void send(String to, String code);
     }
 
+    public interface WhatsApp {
+        void send(String to, String code);
+    }
+
     @Component
     @Slf4j
     static class ConsoleSms implements Sms {
 
         @Override
         public void send(String to, String code) {
-            // Development SMS provider. Replace when SMS integration is ready.
+            // Development SMS provider.
             log.info("[DEV SMS] Verification SMS requested for {}", to);
         }
     }

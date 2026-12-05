@@ -82,8 +82,19 @@ export default function EmailVerificationPage() {
           user: session.userResponse,
         }),
       );
-      dispatch(setStep("NDA"));
       dispatch(setError(null));
+
+      // const whatsappPhone = registration.account?.whatsappPhone;
+
+      // if (whatsappPhone) {
+      //   dispatch(setStep("WHATSAPP_VERIFICATION"));
+      //   navigate("/register/whatsapp-verification", { replace: true });
+      // } else {
+      //   dispatch(setStep("NDA"));
+      //   navigate("/register/nda", { replace: true });
+      // }
+
+      dispatch(setStep("NDA"));
       navigate("/register/nda", { replace: true });
     } catch (requestError) {
       setLocalError(

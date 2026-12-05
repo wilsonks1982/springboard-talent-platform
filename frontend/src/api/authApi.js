@@ -17,6 +17,9 @@ export const authApi = {
     }),
   sendOtp: () => api.post("/auth/phone/send-otp"),
   verifyOtp: (payload) => api.post("/auth/phone/verify-otp", payload),
+  sendWhatsAppOtp: () => api.post("/auth/whatsapp/send-otp"),
+  verifyWhatsAppOtp: (payload) =>
+    api.post("/auth/whatsapp/verify-otp", payload),
   requestPasswordReset: (payload) => api.post("/auth/password/forgot", payload),
   resetPassword: (payload) => api.post("/auth/password/reset", payload),
 };
