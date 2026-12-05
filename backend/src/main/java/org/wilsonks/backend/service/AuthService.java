@@ -38,6 +38,25 @@ public class AuthService {
         String email=registerRequest.email().trim().toLowerCase(Locale.ROOT);
         String phone=normalize(registerRequest.phone());
 
+        boolean whatsappSameAsPhone =
+                Boolean.TRUE.equals(registerRequest.whatsappSameAsPhone());
+
+        String whatsappPhone = null;
+
+        if (whatsappSameAsPhone) {
+            whatsappPhone = phone;
+        } else if (registerRequest.whatsappPhone() != null
+                && !registerRequest.whatsappPhone().isBlank()) {
+
+            whatsappPhone = normalize(registerRequest.whatsappPhone());
+
+            if (!whatsappPhone.matches("^\\+?[0-9]{7,15}$")) {
+                throw new IllegalArgumentException(
+                        "Please enter a valid WhatsApp number."
+                );
+            }
+        }
+
         log.info("Registering user with email: {} and phone: {}", email, phone);
 
         if(!registerRequest.password().equals(registerRequest.confirmPassword())) {
@@ -78,6 +97,9 @@ public class AuthService {
         // Initialize candidate profile from registration data
         candidate.setFullName(user.getFullName());
         candidate.setPhone(user.getPhone());
+        candidate.setWhatsappPhone(whatsappPhone);
+        candidate.setWhatsappSameAsPhone(whatsappSameAsPhone);
+        candidate.setWhatsappVerified(false);
         candidate.setCity(user.getLocation());
 
         EmploymentSituation situation = registerRequest.employmentSituation();

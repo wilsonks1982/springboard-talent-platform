@@ -42,6 +42,15 @@ public class Candidate implements Persistable<UUID> {
     @Column(name = "phone")
     private String phone;
 
+    @Column(name = "whatsapp_phone")
+    private String whatsappPhone;
+
+    @Column(name = "whatsapp_same_as_phone")
+    private Boolean whatsappSameAsPhone = false;
+
+    @Column(name = "whatsapp_verified")
+    private Boolean whatsappVerified = false;
+
     @Column(name = "city")
     private String city;
 

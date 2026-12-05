@@ -88,6 +88,8 @@ export default function OnboardingPage() {
   const [servingNotice, setServingNotice] = useState(false);
   const [servingNoticeLastWorkingDate, setServingNoticeLastWorkingDate] =
     useState("");
+  const [whatsappPhone, setWhatsappPhone] = useState("");
+  const [whatsappSameAsPhone, setWhatsappSameAsPhone] = useState(false);
 
   /* =========================================================
      FORM HANDLING
@@ -212,6 +214,13 @@ export default function OnboardingPage() {
 
       const response = await authApi.register({
         ...normalizedAccount,
+        whatsappPhone: whatsappSameAsPhone
+          ? normalizePhone(account.phone)
+          : whatsappPhone.trim()
+            ? normalizePhone(whatsappPhone)
+            : null,
+
+        whatsappSameAsPhone,
         employmentSituation,
         nonEmploymentReason: employmentDetails.nonEmploymentReason || null,
         lastWorkingDate: employmentDetails.lastWorkingDate || null,
@@ -499,11 +508,50 @@ export default function OnboardingPage() {
                 {...inputProps}
               />
 
+              <Checkbox
+                mt={3}
+                colorScheme="brand"
+                isChecked={whatsappSameAsPhone}
+                onChange={(e) => {
+                  setWhatsappSameAsPhone(e.target.checked);
+                  if (e.target.checked) {
+                    setWhatsappPhone("");
+                  }
+                }}
+              >
+                <Text fontSize="xs" color="charcoal.700">
+                  My WhatsApp number is the same as above
+                </Text>
+              </Checkbox>
+
               {errors.phone && (
                 <FormErrorMessage fontSize="xs">
                   {errors.phone}
                 </FormErrorMessage>
               )}
+            </FormControl>
+
+            {/* WhatsApp Number */}
+            <FormControl>
+              <FormLabel
+                fontSize="xs"
+                fontWeight="700"
+                color="charcoal.700"
+                mb={2}
+              >
+                WhatsApp Number{" "}
+                <Text as="span" color="taupe.500">
+                  (Optional)
+                </Text>
+              </FormLabel>
+
+              <Input
+                placeholder="+91 98765 43210"
+                value={whatsappSameAsPhone ? account.phone : whatsappPhone}
+                isDisabled={whatsappSameAsPhone}
+                onChange={(e) => setWhatsappPhone(e.target.value)}
+                {...inputProps}
+              />
             </FormControl>
 
             {/* City */}
@@ -968,8 +1016,9 @@ export default function OnboardingPage() {
             mt={4}
             lineHeight="1.6"
           >
-            By continuing, you agree to our Terms of Service and will review our
-            agreements in the next steps.
+            By continuing, you agree to our Terms of Use. Your consent to how we
+            handle your data is asked separately, in the next steps. Read our
+            Privacy Notice.
           </Text>
         </Box>
       </VStack>
