@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.*;
 import org.wilsonks.backend.dto.CandidateResponse;
 import org.wilsonks.backend.service.CandidateService;
 
+import org.wilsonks.backend.dto.requests.ProfileVisibilityRequest;
+import org.wilsonks.backend.dto.responses.ProfileVisibilityResponse;
+
 import java.util.UUID;
 
 @RestController
@@ -21,5 +24,26 @@ public class CandidateController {
         UUID userId = (UUID) authentication.getPrincipal();
 
         return candidateService.getMyProfile(userId);
+    }
+
+    @GetMapping("/me/visibility")
+    public ProfileVisibilityResponse getMyVisibility(
+            Authentication authentication
+    ) {
+
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        return candidateService.getMyVisibility(userId);
+    }
+
+    @PutMapping("/me/visibility")
+    public ProfileVisibilityResponse updateMyVisibility(
+            Authentication authentication,
+            @RequestBody ProfileVisibilityRequest request
+    ) {
+
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        return candidateService.updateMyVisibility(userId, request);
     }
 }

@@ -234,6 +234,14 @@ public class Candidate implements Persistable<UUID> {
     @Column(name = "onboarding_completed_at")
     private OffsetDateTime onboardingCompletedAt;
 
+    // Candidate Profile Visibility
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility_mode", length = 20)
+    private ProfileVisibilityMode visibilityMode = ProfileVisibilityMode.PRIVATE;
+
+    @Column(name = "visibility_configured_at")
+    private OffsetDateTime visibilityConfiguredAt;
+
     @Transient
     private boolean newEntity = true;
 

@@ -9,7 +9,11 @@ import org.wilsonks.backend.dto.CandidateDocumentResponse;
 import org.wilsonks.backend.dto.CandidateResponse;
 import org.wilsonks.backend.repository.CandidateDocumentRepository;
 import org.wilsonks.backend.repository.CandidatesRepository;
+import org.wilsonks.backend.domain.enums.ProfileVisibilityMode;
+import org.wilsonks.backend.dto.requests.ProfileVisibilityRequest;
+import org.wilsonks.backend.dto.responses.ProfileVisibilityResponse;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Service
@@ -36,5 +40,50 @@ public class CandidateService {
     @Transactional(readOnly = true)
     public Candidate getCandidateByUserId(UUID userId) {
         return candidatesRepo.findById(userId).orElseThrow(() -> new IllegalArgumentException("Candidate profile not found."));
+    }
+
+    @Transactional(readOnly = true)
+    public ProfileVisibilityResponse getMyVisibility(UUID userId) {
+
+        Candidate candidate = candidatesRepo.findById(userId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Candidate profile not found.")
+                );
+
+        ProfileVisibilityMode visibilityMode =
+                candidate.getVisibilityMode() != null
+                        ? candidate.getVisibilityMode()
+                        : ProfileVisibilityMode.PRIVATE;
+
+        return new ProfileVisibilityResponse(
+                visibilityMode,
+                candidate.getVisibilityConfiguredAt()
+        );
+    }
+
+    @Transactional
+    public ProfileVisibilityResponse updateMyVisibility(
+            UUID userId,
+            ProfileVisibilityRequest request
+    ) {
+
+        if (request == null || request.visibilityMode() == null) {
+            throw new IllegalArgumentException(
+                    "Visibility mode is required."
+            );
+        }
+
+        Candidate candidate = candidatesRepo.findById(userId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Candidate profile not found.")
+                );
+
+        candidate.setVisibilityMode(request.visibilityMode());
+        candidate.setVisibilityConfiguredAt(OffsetDateTime.now());
+
+        return new ProfileVisibilityResponse(
+                candidate.getVisibilityMode(),
+                candidate.getVisibilityConfiguredAt()
+        );
     }
 }

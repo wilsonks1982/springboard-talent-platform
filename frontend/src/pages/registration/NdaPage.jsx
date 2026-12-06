@@ -15,6 +15,8 @@ import {
   DrawerOverlay,
   Heading,
   HStack,
+  Radio,
+  RadioGroup,
   Text,
   VStack,
 } from "@chakra-ui/react";
@@ -35,6 +37,7 @@ import {
 } from "../../store/registrationSlice";
 
 import { consentApi } from "../../api/consentApi";
+import { candidateVisibilityApi } from "../../api/candidateVisibilityApi";
 
 export default function NdaPage() {
   const dispatch = useDispatch();
@@ -50,12 +53,15 @@ export default function NdaPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [agreementError, setAgreementError] = useState("");
-
   const [activeAgreement, setActiveAgreement] = useState(null);
-
-  // Track the agreement currently displayed in the drawer.
-  // Do not depend on an API response "type" property.
   const [activeAgreementKind, setActiveAgreementKind] = useState(null);
+
+  const [visibilityMode, setVisibilityMode] = useState("PRIVATE");
+  const [visibilityLoading, setVisibilityLoading] = useState(true);
+  const [visibilityError, setVisibilityError] = useState("");
+
+  // Frontend-only WhatsApp preference.
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
 
   const ndaScrollRef = useRef(null);
 
@@ -102,6 +108,46 @@ export default function NdaPage() {
   }, []);
 
   // --------------------------------------------------
+  // Load saved profile visibility preference
+  // --------------------------------------------------
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadVisibility = async () => {
+      try {
+        setVisibilityLoading(true);
+        setVisibilityError("");
+
+        const response = await candidateVisibilityApi.getMyVisibility();
+
+        if (mounted) {
+          setVisibilityMode(
+            response.data?.visibilityMode === "OPEN" ? "OPEN" : "PRIVATE",
+          );
+        }
+      } catch (err) {
+        if (mounted) {
+          setVisibilityError(
+            err?.response?.data?.message ||
+              "Unable to load your profile visibility preference. Please try again.",
+          );
+        }
+      } finally {
+        if (mounted) {
+          setVisibilityLoading(false);
+        }
+      }
+    };
+
+    loadVisibility();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // --------------------------------------------------
   // Attach NDA scroll container
   // --------------------------------------------------
 
@@ -113,11 +159,8 @@ export default function NdaPage() {
         return;
       }
 
-      // Start at the beginning whenever the NDA is opened.
       element.scrollTop = 0;
 
-      // If the full NDA fits inside the visible container,
-      // no scrolling is required to reach its end.
       const reachedEndWithoutScrolling =
         element.scrollHeight <= element.clientHeight + 8;
 
@@ -174,11 +217,17 @@ export default function NdaPage() {
   };
 
   // --------------------------------------------------
-  // Submit both consents
+  // Submit consents and profile visibility preference
   // --------------------------------------------------
 
   const handleContinue = async () => {
-    if (!ndaAccepted || !dataSharingAccepted || !ndaScrolledToEnd) {
+    if (
+      !ndaAccepted ||
+      !dataSharingAccepted ||
+      !ndaScrolledToEnd ||
+      visibilityLoading ||
+      visibilityError
+    ) {
       return;
     }
 
@@ -194,19 +243,27 @@ export default function NdaPage() {
     dispatch(setError(null));
 
     try {
-      await Promise.all([
-        consentApi.accept({
-          documentType: "NDA",
-          documentVersion: ndaAgreement.version,
-          jurisdiction: "IN",
-        }),
+      // Record NDA acceptance.
+      await consentApi.accept({
+        documentType: "NDA",
+        documentVersion: ndaAgreement.version,
+        jurisdiction: "IN",
+      });
 
-        consentApi.accept({
-          documentType: "DATA_SHARING",
-          documentVersion: dataSharingAgreement.version,
-          jurisdiction: "IN",
-        }),
-      ]);
+      // Record data-sharing acceptance.
+      await consentApi.accept({
+        documentType: "DATA_SHARING",
+        documentVersion: dataSharingAgreement.version,
+        jurisdiction: "IN",
+      });
+
+      // Save candidate profile visibility preference.
+      await candidateVisibilityApi.updateMyVisibility({
+        visibilityMode,
+      });
+
+      // WhatsApp opt-in is intentionally not sent to the backend yet.
+      // whatsappOptIn remains frontend-only until WhatsApp integration.
 
       dispatch(setStep("CONFIRMATION"));
 
@@ -217,7 +274,7 @@ export default function NdaPage() {
       dispatch(
         setError(
           err?.response?.data?.message ||
-            "Unable to record your consent. Please try again.",
+            "Unable to record your consent and preferences. Please try again.",
         ),
       );
     } finally {
@@ -286,8 +343,6 @@ export default function NdaPage() {
           </Text>
         ) : (
           <>
-            {/* NDA */}
-
             <AgreementCard
               number="01"
               agreement={ndaAgreement}
@@ -305,8 +360,6 @@ export default function NdaPage() {
 
             <Divider borderColor="cream.300" />
 
-            {/* Data-sharing consent */}
-
             <AgreementCard
               number="02"
               agreement={dataSharingAgreement}
@@ -318,6 +371,163 @@ export default function NdaPage() {
             />
           </>
         )}
+
+        {/* Profile visibility selection */}
+
+        <Box
+          border="1px solid"
+          borderColor="cream.300"
+          borderRadius="6px"
+          bg="white"
+          p={{ base: 4, md: 5 }}
+        >
+          <Text
+            fontSize="xs"
+            fontWeight="800"
+            color="accent.600"
+            letterSpacing="0.12em"
+          >
+            PROFILE PREFERENCES
+          </Text>
+
+          <Heading
+            as="h3"
+            fontSize="lg"
+            fontWeight="500"
+            color="brand.500"
+            mt={2}
+          >
+            Choose who can see your profile
+          </Heading>
+
+          <Text fontSize="sm" color="taupe.600" lineHeight="1.7" mt={2}>
+            You control how your profile is presented to employers. You can
+            change this preference later.
+          </Text>
+
+          {visibilityError && (
+            <Alert status="error" borderRadius="5px" mt={4}>
+              <AlertIcon />
+              {visibilityError}
+            </Alert>
+          )}
+
+          {visibilityLoading ? (
+            <Text fontSize="sm" color="taupe.600" mt={4}>
+              Loading your visibility preference...
+            </Text>
+          ) : (
+            <RadioGroup
+              value={visibilityMode}
+              onChange={setVisibilityMode}
+              mt={4}
+            >
+              <VStack align="stretch" spacing={4}>
+                {/* Private visibility */}
+
+                <Box
+                  border="1px solid"
+                  borderColor={
+                    visibilityMode === "PRIVATE" ? "brand.400" : "cream.300"
+                  }
+                  borderRadius="5px"
+                  bg={visibilityMode === "PRIVATE" ? "cream.50" : "white"}
+                  p={4}
+                >
+                  <Radio value="PRIVATE" colorScheme="green" alignItems="start">
+                    <Box>
+                      <Text fontSize="sm" fontWeight="700" color="brand.500">
+                        Keep me private (recommended)
+                      </Text>
+
+                      <Text
+                        fontSize="sm"
+                        color="taupe.600"
+                        lineHeight="1.7"
+                        mt={1}
+                        whiteSpace="normal"
+                      >
+                        Employers can see your experience, skills and city, but
+                        not your name, contact details or resume. If an employer
+                        is interested, they can request an introduction. You
+                        decide whether to proceed.
+                      </Text>
+                    </Box>
+                  </Radio>
+                </Box>
+
+                {/* Open visibility */}
+
+                <Box
+                  border="1px solid"
+                  borderColor={
+                    visibilityMode === "OPEN" ? "brand.400" : "cream.300"
+                  }
+                  borderRadius="5px"
+                  bg={visibilityMode === "OPEN" ? "cream.50" : "white"}
+                  p={4}
+                >
+                  <Radio value="OPEN" colorScheme="green" alignItems="start">
+                    <Box>
+                      <Text fontSize="sm" fontWeight="700" color="brand.500">
+                        Let employers see me
+                      </Text>
+
+                      <Text
+                        fontSize="sm"
+                        color="taupe.600"
+                        lineHeight="1.7"
+                        mt={1}
+                        whiteSpace="normal"
+                      >
+                        Employers can see your name and resume straight away.
+                        You will be notified whenever an employer views your
+                        profile.
+                      </Text>
+                    </Box>
+                  </Radio>
+                </Box>
+              </VStack>
+            </RadioGroup>
+          )}
+        </Box>
+
+        {/* Optional WhatsApp updates */}
+
+        <Box
+          border="1px solid"
+          borderColor="cream.300"
+          borderRadius="6px"
+          bg="white"
+          p={{ base: 4, md: 5 }}
+        >
+          <Text
+            fontSize="xs"
+            fontWeight="800"
+            color="accent.600"
+            letterSpacing="0.12em"
+            mb={3}
+          >
+            OPTIONAL COMMUNICATION PREFERENCE
+          </Text>
+
+          <Checkbox
+            colorScheme="green"
+            isChecked={whatsappOptIn}
+            onChange={(event) => setWhatsappOptIn(event.target.checked)}
+            alignItems="start"
+          >
+            <Text fontSize="sm" color="taupe.700" lineHeight="1.7">
+              Send me Springboard updates on WhatsApp, including employer
+              requests, interviews, my profile status, and coaching and
+              programme news.
+            </Text>
+          </Checkbox>
+
+          <Text fontSize="xs" color="taupe.500" mt={2} ml={6}>
+            This is optional. You can choose whether to receive these updates.
+          </Text>
+        </Box>
 
         {/* Full agreement drawer */}
 
@@ -341,16 +551,12 @@ export default function NdaPage() {
             </DrawerHeader>
 
             <DrawerBody py={6}>
-              {/* NDA reading instruction */}
-
               {activeAgreementKind === "NDA" && (
                 <Text fontSize="xs" color="accent.600" fontWeight="600" mb={3}>
                   Please scroll to the end of the agreement to enable
                   acceptance.
                 </Text>
               )}
-
-              {/* Scrollable agreement content */}
 
               <Box
                 ref={
@@ -375,8 +581,6 @@ export default function NdaPage() {
                   {activeAgreement?.fullText}
                 </Text>
               </Box>
-
-              {/* NDA reading status */}
 
               {activeAgreementKind === "NDA" && (
                 <Text
@@ -414,6 +618,7 @@ export default function NdaPage() {
           <Text fontSize="xs" color="taupe.600" lineHeight="1.7">
             Your Confidentiality Agreement and data-sharing consent are recorded
             independently against their respective published agreement versions.
+            Your profile visibility preference is saved separately.
           </Text>
         </Box>
 
@@ -437,6 +642,8 @@ export default function NdaPage() {
             !ndaAccepted ||
             !dataSharingAccepted ||
             !ndaScrolledToEnd ||
+            visibilityLoading ||
+            !!visibilityError ||
             submitting
           }
           onClick={handleContinue}
