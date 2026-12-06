@@ -290,12 +290,8 @@ function CandidateProfileSetupPage({ onComplete }) {
     skillIds,
   }) {
     const [savedSummary, savedIndustries, savedSkills] = await Promise.all([
-      candidateCareerSummaryApi.update({
-        summary,
-      }),
-
+      candidateCareerSummaryApi.update({ summary }),
       candidateIndustryApi.update(industryIds),
-
       candidateSkillApi.update(skillIds),
     ]);
 

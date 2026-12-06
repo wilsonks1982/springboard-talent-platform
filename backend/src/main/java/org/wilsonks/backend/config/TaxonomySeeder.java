@@ -53,6 +53,7 @@ public class TaxonomySeeder {
                 industry("Energy & Utilities", "ENERGY_UTILITIES", 170),
                 industry("Real Estate", "REAL_ESTATE", 180),
                 industry("Pharmaceuticals", "PHARMACEUTICALS", 190),
+                industry("HR and Talent Acquisition", "HR_TA", 200),
                 industry("Other", "OTHER", 999)
         ));
     }
@@ -65,6 +66,10 @@ public class TaxonomySeeder {
         }
 
         repository.saveAll(List.of(
+                skill("Talent Acquisition", "TA", 1),
+                skill("Recruitment", "HR_RECRUITMENT", 2),
+                skill("Sourcing", "HR_SOURCING", 3),
+                skill("HR Operations", "HR_OPERATIONS", 4),
                 skill("Java", "JAVA", 10),
                 skill("Spring Boot", "SPRING_BOOT", 20),
                 skill("Spring Framework", "SPRING_FRAMEWORK", 30),

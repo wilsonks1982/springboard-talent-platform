@@ -34,7 +34,7 @@ import {
   FiTarget,
 } from "react-icons/fi";
 
-const MIN_SUMMARY_WORDS = 150;
+const MIN_SUMMARY_WORDS = 15;
 const MAX_SUMMARY_WORDS = 300;
 
 function wordCount(value) {
