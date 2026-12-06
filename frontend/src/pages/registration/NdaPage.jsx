@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   Alert,
@@ -27,10 +27,9 @@ import { useNavigate } from "react-router-dom";
 import RegistrationLayout from "../../components/RegistrationLayout";
 
 import {
-  acceptNda,
-  acceptPrivacy,
   setNdaAccepted,
-  setPrivacyAccepted,
+  setDataSharingAccepted,
+  setNdaScrolledToEnd,
   setStep,
   setError,
 } from "../../store/registrationSlice";
@@ -41,12 +40,11 @@ export default function NdaPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const { ndaAccepted, privacyAccepted, error } = useSelector(
-    (s) => s.registration,
-  );
+  const { ndaAccepted, ndaScrolledToEnd, dataSharingAccepted, error } =
+    useSelector((s) => s.registration);
 
   const [ndaAgreement, setNdaAgreement] = useState(null);
-  const [privacyAgreement, setPrivacyAgreement] = useState(null);
+  const [dataSharingAgreement, setDataSharingAgreement] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -54,6 +52,16 @@ export default function NdaPage() {
   const [agreementError, setAgreementError] = useState("");
 
   const [activeAgreement, setActiveAgreement] = useState(null);
+
+  // Track the agreement currently displayed in the drawer.
+  // Do not depend on an API response "type" property.
+  const [activeAgreementKind, setActiveAgreementKind] = useState(null);
+
+  const ndaScrollRef = useRef(null);
+
+  // --------------------------------------------------
+  // Load published agreements
+  // --------------------------------------------------
 
   useEffect(() => {
     let mounted = true;
@@ -63,14 +71,14 @@ export default function NdaPage() {
         setLoading(true);
         setAgreementError("");
 
-        const [ndaResponse, privacyResponse] = await Promise.all([
+        const [ndaResponse, dataSharingResponse] = await Promise.all([
           consentApi.getAgreement("NDA"),
-          consentApi.getAgreement("PRIVACY_POLICY"),
+          consentApi.getAgreement("DATA_SHARING"),
         ]);
 
         if (mounted) {
           setNdaAgreement(ndaResponse.data);
-          setPrivacyAgreement(privacyResponse.data);
+          setDataSharingAgreement(dataSharingResponse.data);
         }
       } catch (err) {
         if (mounted) {
@@ -93,12 +101,92 @@ export default function NdaPage() {
     };
   }, []);
 
+  // --------------------------------------------------
+  // Attach NDA scroll container
+  // --------------------------------------------------
+
+  const attachNdaScrollRef = useCallback(
+    (element) => {
+      ndaScrollRef.current = element;
+
+      if (!element) {
+        return;
+      }
+
+      // Start at the beginning whenever the NDA is opened.
+      element.scrollTop = 0;
+
+      // If the full NDA fits inside the visible container,
+      // no scrolling is required to reach its end.
+      const reachedEndWithoutScrolling =
+        element.scrollHeight <= element.clientHeight + 8;
+
+      if (reachedEndWithoutScrolling) {
+        dispatch(setNdaScrolledToEnd(true));
+      }
+    },
+    [dispatch],
+  );
+
+  // --------------------------------------------------
+  // Open NDA and reset reading/acceptance gate
+  // --------------------------------------------------
+
+  const handleReadNda = () => {
+    dispatch(setNdaScrolledToEnd(false));
+    dispatch(setNdaAccepted(false));
+
+    setActiveAgreementKind("NDA");
+    setActiveAgreement(ndaAgreement);
+  };
+
+  // --------------------------------------------------
+  // Open data-sharing agreement
+  // --------------------------------------------------
+
+  const handleReadDataSharing = () => {
+    setActiveAgreementKind("DATA_SHARING");
+    setActiveAgreement(dataSharingAgreement);
+  };
+
+  // --------------------------------------------------
+  // Close agreement drawer
+  // --------------------------------------------------
+
+  const handleCloseAgreement = () => {
+    setActiveAgreement(null);
+    setActiveAgreementKind(null);
+  };
+
+  // --------------------------------------------------
+  // NDA scroll-to-end handler
+  // --------------------------------------------------
+
+  const handleNdaScroll = (event) => {
+    const element = event.currentTarget;
+
+    const reachedEnd =
+      element.scrollTop + element.clientHeight >= element.scrollHeight - 8;
+
+    if (reachedEnd) {
+      dispatch(setNdaScrolledToEnd(true));
+    }
+  };
+
+  // --------------------------------------------------
+  // Submit both consents
+  // --------------------------------------------------
+
   const handleContinue = async () => {
-    if (!ndaAccepted || !privacyAccepted) {
+    if (!ndaAccepted || !dataSharingAccepted || !ndaScrolledToEnd) {
       return;
     }
 
-    if (!ndaAgreement || !privacyAgreement) {
+    if (!ndaAgreement || !dataSharingAgreement) {
+      return;
+    }
+
+    if (submitting) {
       return;
     }
 
@@ -114,8 +202,8 @@ export default function NdaPage() {
         }),
 
         consentApi.accept({
-          documentType: "PRIVACY_POLICY",
-          documentVersion: privacyAgreement.version,
+          documentType: "DATA_SHARING",
+          documentVersion: dataSharingAgreement.version,
           jurisdiction: "IN",
         }),
       ]);
@@ -137,9 +225,15 @@ export default function NdaPage() {
     }
   };
 
+  // --------------------------------------------------
+  // Render
+  // --------------------------------------------------
+
   return (
     <RegistrationLayout>
       <VStack align="stretch" spacing={7}>
+        {/* Page heading */}
+
         <Box>
           <Text
             fontSize="xs"
@@ -161,10 +255,12 @@ export default function NdaPage() {
           </Heading>
 
           <Text mt={2} fontSize="sm" color="taupe.600" lineHeight="1.7">
-            Please review and accept both agreements before completing your
-            registration.
+            Please review and accept the Confidentiality Agreement and
+            data-sharing consent before completing your registration.
           </Text>
         </Box>
+
+        {/* Agreement loading error */}
 
         {agreementError && (
           <Alert status="error" borderRadius="5px">
@@ -173,6 +269,8 @@ export default function NdaPage() {
           </Alert>
         )}
 
+        {/* Consent submission error */}
+
         {error && (
           <Alert status="error" borderRadius="5px">
             <AlertIcon />
@@ -180,39 +278,54 @@ export default function NdaPage() {
           </Alert>
         )}
 
+        {/* Agreement cards */}
+
         {loading ? (
           <Text color="taupe.600" fontSize="sm">
             Loading published agreements...
           </Text>
         ) : (
           <>
+            {/* NDA */}
+
             <AgreementCard
               number="01"
               agreement={ndaAgreement}
               accepted={ndaAccepted}
               onAccept={(checked) => dispatch(setNdaAccepted(checked))}
-              onRead={() => setActiveAgreement(ndaAgreement)}
-              checkboxText="I have read and agree to the Candidate Non-Disclosure Agreement."
+              onRead={handleReadNda}
+              checkboxDisabled={!ndaScrolledToEnd}
+              checkboxText="I have read and agree to the Confidentiality Agreement."
+              readStatus={
+                ndaScrolledToEnd
+                  ? "Agreement reviewed"
+                  : "Read the full agreement to enable acceptance"
+              }
             />
 
             <Divider borderColor="cream.300" />
 
+            {/* Data-sharing consent */}
+
             <AgreementCard
               number="02"
-              agreement={privacyAgreement}
-              accepted={privacyAccepted}
-              onAccept={(checked) => dispatch(setPrivacyAccepted(checked))}
-              onRead={() => setActiveAgreement(privacyAgreement)}
-              checkboxText="I agree to the Privacy Policy and its data-sharing terms."
+              agreement={dataSharingAgreement}
+              accepted={dataSharingAccepted}
+              onAccept={(checked) => dispatch(setDataSharingAccepted(checked))}
+              onRead={handleReadDataSharing}
+              checkboxText="I agree that Springboard may show my profile to verified employers as described, and share my name and contact details with an employer only when I apply or accept an introduction."
+              detailText="Employers may see your profile information, including your experience, skills, city, years of experience and relevant career details, as described in the visibility option you choose. Your name and contact details are shared with an employer only when you apply or accept an introduction."
             />
           </>
         )}
+
+        {/* Full agreement drawer */}
 
         <Drawer
           isOpen={!!activeAgreement}
           placement="right"
           size="lg"
-          onClose={() => setActiveAgreement(null)}
+          onClose={handleCloseAgreement}
         >
           <DrawerOverlay />
 
@@ -228,17 +341,60 @@ export default function NdaPage() {
             </DrawerHeader>
 
             <DrawerBody py={6}>
-              <Text
-                fontSize="sm"
-                lineHeight="1.9"
-                whiteSpace="pre-wrap"
-                color="taupe.700"
+              {/* NDA reading instruction */}
+
+              {activeAgreementKind === "NDA" && (
+                <Text fontSize="xs" color="accent.600" fontWeight="600" mb={3}>
+                  Please scroll to the end of the agreement to enable
+                  acceptance.
+                </Text>
+              )}
+
+              {/* Scrollable agreement content */}
+
+              <Box
+                ref={
+                  activeAgreementKind === "NDA" ? attachNdaScrollRef : undefined
+                }
+                maxH="65vh"
+                overflowY="auto"
+                onScroll={
+                  activeAgreementKind === "NDA" ? handleNdaScroll : undefined
+                }
+                border="1px solid"
+                borderColor="cream.300"
+                borderRadius="5px"
+                p={4}
               >
-                {activeAgreement?.fullText}
-              </Text>
+                <Text
+                  fontSize="sm"
+                  lineHeight="1.9"
+                  whiteSpace="pre-wrap"
+                  color="taupe.700"
+                >
+                  {activeAgreement?.fullText}
+                </Text>
+              </Box>
+
+              {/* NDA reading status */}
+
+              {activeAgreementKind === "NDA" && (
+                <Text
+                  fontSize="xs"
+                  color={ndaScrolledToEnd ? "green.600" : "taupe.500"}
+                  mt={3}
+                  fontWeight="600"
+                >
+                  {ndaScrolledToEnd
+                    ? "You have reached the end of the agreement."
+                    : "Scroll down to the end before accepting."}
+                </Text>
+              )}
             </DrawerBody>
           </DrawerContent>
         </Drawer>
+
+        {/* Consent information */}
 
         <Box
           border="1px solid"
@@ -256,10 +412,12 @@ export default function NdaPage() {
           </HStack>
 
           <Text fontSize="xs" color="taupe.600" lineHeight="1.7">
-            Your NDA acceptance and privacy/data-sharing consent are recorded
+            Your Confidentiality Agreement and data-sharing consent are recorded
             independently against their respective published agreement versions.
           </Text>
         </Box>
+
+        {/* Continue button */}
 
         <Button
           width="100%"
@@ -275,9 +433,10 @@ export default function NdaPage() {
             loading ||
             !!agreementError ||
             !ndaAgreement ||
-            !privacyAgreement ||
+            !dataSharingAgreement ||
             !ndaAccepted ||
-            !privacyAccepted ||
+            !dataSharingAccepted ||
+            !ndaScrolledToEnd ||
             submitting
           }
           onClick={handleContinue}
@@ -290,6 +449,10 @@ export default function NdaPage() {
   );
 }
 
+// ==================================================
+// Reusable Agreement Card
+// ==================================================
+
 function AgreementCard({
   number,
   agreement,
@@ -297,6 +460,9 @@ function AgreementCard({
   onAccept,
   onRead,
   checkboxText,
+  checkboxDisabled = false,
+  readStatus,
+  detailText,
 }) {
   return (
     <Box
@@ -348,6 +514,8 @@ function AgreementCard({
         </Box>
       </HStack>
 
+      {/* Plain-language summary */}
+
       <Text
         mt={4}
         fontSize="sm"
@@ -357,6 +525,22 @@ function AgreementCard({
       >
         {agreement?.summary}
       </Text>
+
+      {/* Additional explanation */}
+
+      {detailText && (
+        <Box mt={3} p={3} bg="cream.50" borderRadius="4px">
+          <Text fontSize="xs" fontWeight="700" color="brand.500" mb={1}>
+            What employers can see
+          </Text>
+
+          <Text fontSize="sm" color="taupe.700" lineHeight="1.7">
+            {detailText}
+          </Text>
+        </Box>
+      )}
+
+      {/* Read agreement */}
 
       <Button
         mt={4}
@@ -369,11 +553,20 @@ function AgreementCard({
         Read full agreement
       </Button>
 
+      {readStatus && (
+        <Text fontSize="xs" color="taupe.500" mt={2}>
+          {readStatus}
+        </Text>
+      )}
+
       <Divider my={4} borderColor="cream.300" />
+
+      {/* Acceptance checkbox */}
 
       <Checkbox
         colorScheme="green"
         isChecked={accepted}
+        isDisabled={checkboxDisabled}
         onChange={(event) => onAccept(event.target.checked)}
         alignItems="start"
       >

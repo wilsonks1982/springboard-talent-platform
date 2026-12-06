@@ -8,8 +8,7 @@ const initialState = {
   ndaAccepted: false,
   ndaScrolledToEnd: false,
 
-  privacyAccepted: false,
-  privacyScrolledToEnd: false,
+  dataSharingAccepted: false,
 
   account: {
     fullName: "",
@@ -49,7 +48,7 @@ const slice = createSlice({
       state.userId = p.userId ?? state.userId;
 
       state.ndaAccepted = !!p.ndaAccepted;
-      state.privacyAccepted = !!p.privacyAccepted;
+      state.dataSharingAccepted = !!p.dataSharingAccepted;
 
       state.emailVerified = !!p.emailVerified;
       state.phoneVerified = !!p.phoneVerified;
@@ -74,20 +73,12 @@ const slice = createSlice({
       state.ndaAccepted = true;
     },
 
-    setPrivacyScrolledToEnd(state, action) {
-      state.privacyScrolledToEnd = action.payload;
-    },
-
-    acceptPrivacy(state) {
-      state.privacyAccepted = true;
-    },
-
     setNdaAccepted(state, action) {
       state.ndaAccepted = !!action.payload;
     },
 
-    setPrivacyAccepted(state, action) {
-      state.privacyAccepted = !!action.payload;
+    setDataSharingAccepted(state, action) {
+      state.dataSharingAccepted = !!action.payload;
     },
 
     updateAccount(state, action) {
@@ -127,15 +118,13 @@ export const {
   setStep,
   setNdaScrolledToEnd,
   acceptNda,
-  setPrivacyScrolledToEnd,
-  acceptPrivacy,
   updateAccount,
   setSituation,
   updateEmploymentDetails,
   setUserId,
   setError,
   setNdaAccepted,
-  setPrivacyAccepted,
+  setDataSharingAccepted,
   reset,
 } = slice.actions;
 

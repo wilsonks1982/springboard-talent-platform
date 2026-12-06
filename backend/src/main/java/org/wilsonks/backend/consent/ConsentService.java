@@ -81,6 +81,7 @@ public class ConsentService {
 
         return List.of(
                 toConsentDocument(ConsentType.NDA),
+                toConsentDocument(ConsentType.DATA_SHARING),
                 toConsentDocument(ConsentType.PRIVACY_POLICY),
                 toConsentDocument(ConsentType.EMPLOYER_DATA)
         );

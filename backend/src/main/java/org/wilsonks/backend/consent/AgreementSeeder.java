@@ -99,6 +99,39 @@ public class AgreementSeeder implements CommandLineRunner {
         );
 
         seed(
+                ConsentType.DATA_SHARING,
+                "DS-1.0",
+                "Candidate Data-Sharing Consent",
+                """
+                        I agree that Springboard may show my profile to verified
+                        employers as described, and share my name and contact details
+                        with an employer only when I apply or accept an introduction.
+        
+                        Employers may see employer names, job titles, city and years
+                        of experience as part of the profile information described
+                        during registration.
+                        """,
+                """
+                        Candidate Data-Sharing Consent
+        
+                        By accepting this consent, you agree that Springboard may show
+                        your profile to verified employers for recruitment purposes.
+        
+                        Employers may see the following profile information:
+                        - Employer names
+                        - Job titles
+                        - City
+                        - Years of experience
+        
+                        Your name and contact details will be shared with an employer
+                        only when you apply for a role or accept an introduction.
+        
+                        You can manage your profile visibility through the
+                        Springboard platform.
+                        """
+        );
+
+        seed(
                 ConsentType.PRIVACY_POLICY,
                 "P-1.0",
                 "Privacy Policy",
