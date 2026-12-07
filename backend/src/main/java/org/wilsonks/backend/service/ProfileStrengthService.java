@@ -131,11 +131,7 @@ public class ProfileStrengthService {
     private boolean isCareerDirectionComplete(Candidate candidate) {
 
         return hasText(candidate.getDesiredTitle())
-                && candidate.getDesiredLocations() != null
-                && !candidate.getDesiredLocations().isEmpty()
                 && candidate.getOpenToRemote() != null
-                && candidate.getNoticePeriod() != null
-                && candidate.getNoticePeriod() >= 0
                 && candidate.getWorkAuthorization() != null;
     }
 

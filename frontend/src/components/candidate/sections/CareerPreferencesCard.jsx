@@ -31,7 +31,7 @@ export default function CareerPreferencesCard({ candidate, onEdit }) {
     industries.length > 0 ||
     languages.length > 0 ||
     Boolean(preferences?.openToRemote) ||
-    preferences?.noticePeriod != null ||
+    Boolean(preferences?.readyFromDate) ||
     Boolean(preferences?.workAuthorization);
 
   return (
@@ -137,12 +137,8 @@ export default function CareerPreferencesCard({ candidate, onEdit }) {
           />
 
           <Preference
-            label="Notice period"
-            value={
-              preferences?.noticePeriod != null
-                ? `${preferences.noticePeriod} days`
-                : "Not specified"
-            }
+            label="Available from"
+            value={formatAvailableDate(preferences?.readyFromDate)}
           />
 
           <Preference
@@ -235,4 +231,19 @@ function formatCareerPreference(value) {
     .split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+function formatAvailableDate(value) {
+  if (!value) {
+    return "Not specified";
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
 }

@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.wilsonks.backend.domain.enums.OpenToRemote;
@@ -22,8 +23,7 @@ public record CandidateCareerPreferencesRequest(
         @NotNull(message = "Work preference is required")
         OpenToRemote openToRemote,
 
-        @NotNull(message = "Notice period is required")
-        Integer noticePeriod,
+        LocalDate readyFromDate,
 
         @NotNull(message = "Work authorization is required")
         WorkAuthorization workAuthorization,

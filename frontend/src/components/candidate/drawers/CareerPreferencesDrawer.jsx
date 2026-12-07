@@ -27,7 +27,7 @@ const EMPTY_FORM = {
   desiredIndustries: [],
   desiredLocations: [],
   openToRemote: "",
-  noticePeriod: "",
+  readyFromDate: "",
   workAuthorization: "",
   languages: [],
 };
@@ -141,7 +141,7 @@ export default function CareerPreferencesDrawer({
       desiredIndustries: [...(preferences?.desiredIndustries || [])],
       desiredLocations: [...(preferences?.desiredLocations || [])],
       openToRemote: preferences?.openToRemote || "",
-      noticePeriod: preferences?.noticePeriod ?? "",
+      readyFromDate: preferences?.readyFromDate || "",
       workAuthorization: preferences?.workAuthorization || "",
       languages: [...(preferences?.languages || [])],
     });
@@ -177,11 +177,6 @@ export default function CareerPreferencesDrawer({
       return;
     }
 
-    if (form.noticePeriod === "" || Number(form.noticePeriod) < 0) {
-      setError("Enter a valid notice period.");
-      return;
-    }
-
     if (!form.workAuthorization) {
       setError("Select your work authorization.");
       return;
@@ -199,7 +194,7 @@ export default function CareerPreferencesDrawer({
 
         openToRemote: form.openToRemote,
 
-        noticePeriod: Number(form.noticePeriod),
+        readyFromDate: form.readyFromDate || null,
 
         workAuthorization: form.workAuthorization,
 
@@ -303,21 +298,19 @@ export default function CareerPreferencesDrawer({
                 </Select>
               </FormControl>
 
-              <FormControl isRequired>
-                <FormLabel>Notice period</FormLabel>
+              <FormControl>
+                <FormLabel>Available from</FormLabel>
 
                 <Input
-                  type="number"
-                  min={0}
-                  value={form.noticePeriod}
+                  type="date"
+                  value={form.readyFromDate}
                   onChange={(event) =>
-                    updateField("noticePeriod", event.target.value)
+                    updateField("readyFromDate", event.target.value)
                   }
-                  placeholder="30"
                 />
 
                 <Text fontSize="xs" color="gray.500" mt={2}>
-                  Number of days until you can start.
+                  Select the date you can start a new role.
                 </Text>
               </FormControl>
 

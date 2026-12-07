@@ -36,10 +36,6 @@ public class CandidateCareerPreferencesService {
     }
     public Candidate update(UUID userId, CandidateCareerPreferencesRequest request) {
 
-        if (request.noticePeriod() < 0) {
-            throw new IllegalArgumentException("Notice period cannot be negative.");
-        }
-
         Candidate candidate = candidatesRepository.findByUserUserId(userId);
 
         if (candidate == null) {
@@ -56,7 +52,7 @@ public class CandidateCareerPreferencesService {
 
         candidate.setOpenToRemote(request.openToRemote());
 
-        candidate.setNoticePeriod(request.noticePeriod());
+        candidate.setReadyFromDate(request.readyFromDate());
 
         candidate.setWorkAuthorization(request.workAuthorization());
 

@@ -142,6 +142,7 @@ function CandidateProfileSetupPage({ onComplete }) {
   const [selectedIndustryIds, setSelectedIndustryIds] = useState([]);
   const [skills, setSkills] = useState([]);
   const [selectedSkillIds, setSelectedSkillIds] = useState([]);
+  const [careerPreferences, setCareerPreferences] = useState(null);
 
   async function handleLogout() {
     try {
@@ -165,6 +166,16 @@ function CandidateProfileSetupPage({ onComplete }) {
       console.log("Loaded basic profile:", data);
     } catch (err) {
       console.error("Failed to load basic profile", err);
+    }
+  }
+
+  async function loadCareerPreferences() {
+    try {
+      const data = await candidateCareerPreferencesApi.get();
+      setCareerPreferences(data || null);
+      console.log("Loaded career preferences:", data);
+    } catch (err) {
+      console.error("Failed to load career preferences:", err);
     }
   }
 
@@ -231,6 +242,7 @@ function CandidateProfileSetupPage({ onComplete }) {
     loadProfileStrength();
     loadProfessionalSnapshot();
     loadBasicProfile();
+    loadCareerPreferences();
   }, []);
 
   const requiredSections = useMemo(() => {
@@ -339,7 +351,9 @@ function CandidateProfileSetupPage({ onComplete }) {
   }
 
   async function handleCareerPreferencesSave(data) {
-    await candidateCareerPreferencesApi.update(data);
+    const savedPreferences = await candidateCareerPreferencesApi.update(data);
+
+    setCareerPreferences(savedPreferences);
 
     await loadProfileStrength({ silent: true });
 
@@ -1006,6 +1020,7 @@ function CandidateProfileSetupPage({ onComplete }) {
       <CareerPreferencesDrawer
         isOpen={careerPreferencesDrawerOpen}
         onClose={() => setCareerPreferencesDrawerOpen(false)}
+        preferences={careerPreferences}
         onSave={handleCareerPreferencesSave}
       />
 

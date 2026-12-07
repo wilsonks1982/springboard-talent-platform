@@ -5,6 +5,7 @@ import org.wilsonks.backend.domain.Candidate;
 import org.wilsonks.backend.domain.enums.OpenToRemote;
 import org.wilsonks.backend.domain.enums.WorkAuthorization;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Slf4j
@@ -14,6 +15,7 @@ public record CandidateCareerPreferencesResponse(
         List<String> desiredLocations,
         OpenToRemote openToRemote,
         Integer noticePeriod,
+        LocalDate readyFromDate,
         WorkAuthorization workAuthorization,
         List<String> languages
 ) {
@@ -36,6 +38,8 @@ public record CandidateCareerPreferencesResponse(
                 candidate.getOpenToRemote(),
 
                 candidate.getNoticePeriod(),
+
+                candidate.getReadyFromDate(),
 
                 candidate.getWorkAuthorization(),
 
