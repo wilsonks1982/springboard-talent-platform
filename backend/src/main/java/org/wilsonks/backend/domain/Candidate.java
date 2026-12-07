@@ -242,6 +242,14 @@ public class Candidate implements Persistable<UUID> {
     @Column(name = "visibility_configured_at")
     private OffsetDateTime visibilityConfiguredAt;
 
+    @OneToOne(
+            mappedBy = "candidate",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private CandidateIntent intent;
+
     @Transient
     private boolean newEntity = true;
 

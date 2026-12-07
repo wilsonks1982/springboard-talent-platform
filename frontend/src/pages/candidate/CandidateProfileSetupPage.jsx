@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   AlertDialog,
@@ -43,6 +43,7 @@ import { candidateBasicProfileApi } from "../../api/candidateBasicProfileApi";
 import { candidateCareerSummaryApi } from "../../api/candidateCareerSummaryApi";
 import { candidateIndustryApi } from "../../api/candidateIndustryApi";
 import { candidateSkillApi } from "../../api/candidateSkillApi";
+import { candidateIntentApi } from "../../api/candidateIntentApi";
 
 import ExperienceDrawer from "../../components/candidate/drawers/ExperienceDrawer";
 import EducationDrawer from "../../components/candidate/drawers/EducationDrawer";
@@ -105,6 +106,45 @@ const SECTION_META = {
   },
 };
 
+const INTENT_OPTIONS = [
+  {
+    value: "FIND_JOBS",
+    title: "Find jobs",
+    description: "Make my profile available for relevant job opportunities.",
+    icon: FiBriefcase,
+  },
+  {
+    value: "RESUME_REVIEW",
+    title: "Resume review",
+    description: "Get feedback to strengthen my resume.",
+    icon: FiBookOpen,
+  },
+  {
+    value: "INTERVIEW_PREPARATION",
+    title: "Interview preparation",
+    description: "Build confidence and prepare for interviews.",
+    icon: FiTarget,
+  },
+  {
+    value: "CAREER_COACHING",
+    title: "Career coaching",
+    description: "Get guidance on my career direction and next steps.",
+    icon: FiUser,
+  },
+  {
+    value: "MENTORING",
+    title: "Mentoring",
+    description: "Learn from someone with relevant experience.",
+    icon: FiLink2,
+  },
+  {
+    value: "JUST_EXPLORING",
+    title: "Just exploring",
+    description: "Explore Springboard without publishing my profile.",
+    icon: FiCheck,
+  },
+];
+
 function CandidateProfileSetupPage({ onComplete }) {
   const navigate = useNavigate();
 
@@ -117,6 +157,7 @@ function CandidateProfileSetupPage({ onComplete }) {
   } = useDisclosure();
 
   const cancelRef = React.useRef();
+  const intentSaveQueueRef = useRef(Promise.resolve());
 
   const [profileStrength, setProfileStrength] = useState(null);
 
@@ -143,6 +184,12 @@ function CandidateProfileSetupPage({ onComplete }) {
   const [skills, setSkills] = useState([]);
   const [selectedSkillIds, setSelectedSkillIds] = useState([]);
   const [careerPreferences, setCareerPreferences] = useState(null);
+
+  const [selectedIntentOptions, setSelectedIntentOptions] = useState([]);
+  const [intentLoading, setIntentLoading] = useState(false);
+  const [intentSaving, setIntentSaving] = useState(false);
+  const [intentError, setIntentError] = useState("");
+  const [intentSuccess, setIntentSuccess] = useState("");
 
   async function handleLogout() {
     try {
@@ -176,6 +223,75 @@ function CandidateProfileSetupPage({ onComplete }) {
       console.log("Loaded career preferences:", data);
     } catch (err) {
       console.error("Failed to load career preferences:", err);
+    }
+  }
+
+  async function loadCandidateIntent() {
+    try {
+      setIntentLoading(true);
+      setIntentError("");
+
+      const data = await candidateIntentApi.get();
+      setSelectedIntentOptions(data?.selectedOptions || []);
+    } catch (err) {
+      console.error("Failed to load candidate intent:", err);
+      setIntentError(
+        err.response?.data?.message ||
+          "Unable to load your preferences. Please try again.",
+      );
+    } finally {
+      setIntentLoading(false);
+    }
+  }
+
+  async function handleIntentToggle(optionType) {
+    const currentlySelected = selectedIntentOptions.includes(optionType);
+    let nextOptions;
+
+    if (currentlySelected) {
+      nextOptions = selectedIntentOptions.filter(
+        (option) => option !== optionType,
+      );
+    } else {
+      nextOptions = [...selectedIntentOptions];
+
+      if (optionType === "FIND_JOBS") {
+        nextOptions = nextOptions.filter(
+          (option) => option !== "JUST_EXPLORING",
+        );
+      } else if (optionType === "JUST_EXPLORING") {
+        nextOptions = nextOptions.filter((option) => option !== "FIND_JOBS");
+      }
+
+      nextOptions.push(optionType);
+    }
+
+    setSelectedIntentOptions(nextOptions);
+    setIntentError("");
+    setIntentSuccess("");
+    setIntentSaving(true);
+
+    // Serialize saves so rapid selections cannot cause an older request
+    // to overwrite a newer selection on the server.
+    const saveTask = intentSaveQueueRef.current
+      .catch(() => undefined)
+      .then(() => candidateIntentApi.update({ selectedOptions: nextOptions }));
+
+    intentSaveQueueRef.current = saveTask;
+
+    try {
+      await saveTask;
+      setIntentSuccess("Your preferences have been saved.");
+    } catch (err) {
+      console.error("Failed to save candidate intent:", err);
+      setIntentError(
+        err.response?.data?.message ||
+          "We couldn't save your preferences. Please try again.",
+      );
+    } finally {
+      if (intentSaveQueueRef.current === saveTask) {
+        setIntentSaving(false);
+      }
     }
   }
 
@@ -243,6 +359,7 @@ function CandidateProfileSetupPage({ onComplete }) {
     loadProfessionalSnapshot();
     loadBasicProfile();
     loadCareerPreferences();
+    loadCandidateIntent();
   }, []);
 
   const requiredSections = useMemo(() => {
@@ -797,6 +914,215 @@ function CandidateProfileSetupPage({ onComplete }) {
                   );
                 })}
               </SimpleGrid>
+            </Stack>
+
+            {/* =====================================================
+                WHAT WOULD HELP YOU MOST? (OPTIONAL)
+            ====================================================== */}
+
+            <Stack spacing={4}>
+              <Flex
+                align={{ base: "flex-start", sm: "center" }}
+                justify="space-between"
+                direction={{ base: "column", sm: "row" }}
+                gap={2}
+              >
+                <Box>
+                  <Text
+                    fontFamily="heading"
+                    fontSize="2xl"
+                    fontWeight="500"
+                    color="brand.500"
+                  >
+                    What would help you most?
+                  </Text>
+                  <Text fontSize="sm" color="taupe.500" mt={1}>
+                    Choose the support you're interested in. You can select more
+                    than one option and change your choices later.
+                  </Text>
+                </Box>
+
+                <Text
+                  fontSize="10px"
+                  fontWeight="800"
+                  letterSpacing="0.12em"
+                  color="taupe.500"
+                >
+                  OPTIONAL
+                </Text>
+              </Flex>
+
+              <Box
+                bg="white"
+                border="1px solid"
+                borderColor="cream.300"
+                borderRadius="5px"
+                p={{ base: 4, md: 6 }}
+              >
+                {intentLoading ? (
+                  <Flex align="center" justify="center" py={8} gap={3}>
+                    <Spinner size="sm" color="accent.500" />
+                    <Text fontSize="sm" color="taupe.500">
+                      Loading your preferences...
+                    </Text>
+                  </Flex>
+                ) : (
+                  <>
+                    <SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+                      {INTENT_OPTIONS.map((option) => {
+                        const isSelected = selectedIntentOptions.includes(
+                          option.value,
+                        );
+
+                        return (
+                          <Box
+                            as="button"
+                            type="button"
+                            key={option.value}
+                            onClick={() => handleIntentToggle(option.value)}
+                            aria-pressed={isSelected}
+                            textAlign="left"
+                            w="100%"
+                            p={4}
+                            border="1px solid"
+                            borderColor={
+                              isSelected ? "accent.400" : "cream.300"
+                            }
+                            borderRadius="5px"
+                            bg={isSelected ? "accent.50" : "white"}
+                            transition="all 0.2s ease"
+                            _hover={{
+                              borderColor: "accent.400",
+                              bg: isSelected ? "accent.50" : "cream.100",
+                            }}
+                            _focusVisible={{
+                              outline: "2px solid",
+                              outlineColor: "accent.500",
+                              outlineOffset: "2px",
+                            }}
+                          >
+                            <HStack align="flex-start" spacing={3}>
+                              <Flex
+                                align="center"
+                                justify="center"
+                                flexShrink={0}
+                                boxSize="40px"
+                                borderRadius="4px"
+                                border="1px solid"
+                                borderColor={
+                                  isSelected ? "accent.300" : "cream.300"
+                                }
+                                bg={isSelected ? "white" : "cream.100"}
+                              >
+                                <Icon
+                                  as={isSelected ? FiCheck : option.icon}
+                                  boxSize="17px"
+                                  color={
+                                    isSelected ? "accent.600" : "brand.500"
+                                  }
+                                />
+                              </Flex>
+
+                              <Box flex="1">
+                                <Text
+                                  fontWeight="700"
+                                  fontSize="sm"
+                                  color="brand.500"
+                                >
+                                  {option.title}
+                                </Text>
+                                <Text
+                                  mt={1}
+                                  fontSize="xs"
+                                  color="taupe.600"
+                                  lineHeight="1.6"
+                                >
+                                  {option.description}
+                                </Text>
+                              </Box>
+
+                              <Box
+                                flexShrink={0}
+                                w="17px"
+                                h="17px"
+                                border="1px solid"
+                                borderColor={
+                                  isSelected ? "accent.500" : "cream.400"
+                                }
+                                borderRadius="3px"
+                                bg={isSelected ? "accent.500" : "white"}
+                                display="flex"
+                                alignItems="center"
+                                justifyContent="center"
+                                mt={1}
+                              >
+                                {isSelected && (
+                                  <Icon
+                                    as={FiCheck}
+                                    color="white"
+                                    boxSize="12px"
+                                  />
+                                )}
+                              </Box>
+                            </HStack>
+                          </Box>
+                        );
+                      })}
+                    </SimpleGrid>
+
+                    <Flex
+                      mt={4}
+                      align={{ base: "flex-start", sm: "center" }}
+                      justify="space-between"
+                      direction={{ base: "column", sm: "row" }}
+                      gap={2}
+                    >
+                      <Text fontSize="xs" color="taupe.500">
+                        Your choices are saved automatically. This section can
+                        be skipped.
+                      </Text>
+
+                      <HStack spacing={2} minH="20px">
+                        {intentSaving && (
+                          <>
+                            <Spinner size="xs" color="accent.500" />
+                            <Text fontSize="xs" color="taupe.500">
+                              Saving...
+                            </Text>
+                          </>
+                        )}
+                        {!intentSaving && intentSuccess && (
+                          <Text fontSize="xs" color="green.600">
+                            {intentSuccess}
+                          </Text>
+                        )}
+                      </HStack>
+                    </Flex>
+
+                    {intentError && (
+                      <Alert
+                        status="error"
+                        mt={4}
+                        borderRadius="4px"
+                        alignItems="flex-start"
+                      >
+                        <AlertIcon mt={1} />
+                        <Box flex="1">
+                          <Text fontSize="sm">{intentError}</Text>
+                        </Box>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={loadCandidateIntent}
+                          isDisabled={intentLoading}
+                        >
+                          Reload
+                        </Button>
+                      </Alert>
+                    )}
+                  </>
+                )}
+              </Box>
             </Stack>
 
             {/* =====================================================
