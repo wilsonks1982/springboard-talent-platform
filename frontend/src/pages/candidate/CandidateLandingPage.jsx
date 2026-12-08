@@ -649,12 +649,10 @@ export default function CandidateLandingPage() {
         ...current,
 
         ...(documentType === "LAST_INCREMENT_LETTER"
-          ? {
-              lastIncrementLetter: uploaded,
-            }
-          : {
-              relievingLetter: uploaded,
-            }),
+          ? { lastIncrementLetter: uploaded }
+          : documentType === "VARIABLE_PAY_LETTER"
+            ? { variablePayLetter: uploaded }
+            : { relievingLetter: uploaded }),
       }));
 
       await refreshProfileStrength();
@@ -699,12 +697,10 @@ export default function CandidateLandingPage() {
         ...current,
 
         ...(documentType === "LAST_INCREMENT_LETTER"
-          ? {
-              lastIncrementLetter: null,
-            }
-          : {
-              relievingLetter: null,
-            }),
+          ? { lastIncrementLetter: null }
+          : documentType === "VARIABLE_PAY_LETTER"
+            ? { variablePayLetter: null }
+            : { relievingLetter: null }),
       }));
 
       await refreshProfileStrength();
@@ -1014,14 +1010,10 @@ export default function CandidateLandingPage() {
               ================================================== */}
 
               <Stack spacing={5}>
-                <CareerPreferencesCard
-                  candidate={candidate}
-                  onEdit={() => setCareerPreferencesDrawerOpen(true)}
-                />
-
-                <CandidateCompensationCard
-                  compensation={compensation}
-                  onEdit={() => setIsCompensationOpen(true)}
+                <EmploymentVerificationCard
+                  verification={employmentVerification}
+                  employmentSituation={basicProfile?.employmentSituation}
+                  onEdit={() => setEmploymentVerificationDrawerOpen(true)}
                 />
 
                 <ResumeSection
@@ -1031,10 +1023,14 @@ export default function CandidateLandingPage() {
                   onDelete={handleDeleteResume}
                 />
 
-                <EmploymentVerificationCard
-                  verification={employmentVerification}
-                  employmentSituation={basicProfile?.employmentSituation}
-                  onEdit={() => setEmploymentVerificationDrawerOpen(true)}
+                <CareerPreferencesCard
+                  candidate={candidate}
+                  onEdit={() => setCareerPreferencesDrawerOpen(true)}
+                />
+
+                <CandidateCompensationCard
+                  compensation={compensation}
+                  onEdit={() => setIsCompensationOpen(true)}
                 />
               </Stack>
             </Box>

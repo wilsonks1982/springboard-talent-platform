@@ -231,6 +231,10 @@ export default function EmploymentVerificationDrawer({
     verification?.verificationTriggeredAt,
   );
 
+  const requiredDocumentsPresent = Boolean(
+    verification?.lastIncrementLetter && verification?.variablePayLetter,
+  );
+
   const relievingLetterRequired = [
     "IMPACTED_BY_LAYOFF",
     "ON_SABBATICAL",
@@ -326,7 +330,7 @@ export default function EmploymentVerificationDrawer({
           </Text>
 
           <Text mt={1} fontSize="sm" fontWeight="normal" color="gray.500">
-            Private to Springboard
+            Confidential — never shown to employers
           </Text>
         </DrawerHeader>
 
@@ -352,8 +356,9 @@ export default function EmploymentVerificationDrawer({
               <Text fontWeight="semibold">Supporting Documents</Text>
 
               <Text mt={1} fontSize="sm" color="gray.500">
-                Documents for your current or most recent role. These are kept
-                private within Springboard.
+                Upload PDF documents for your current or most recent role. These
+                documents are confidential, used only for employment
+                verification, and are never shown to employers.
               </Text>
               <Stack spacing={4}>
                 <VerificationDocumentRow
@@ -367,12 +372,22 @@ export default function EmploymentVerificationDrawer({
                   uploadingType={uploadingType}
                 />
 
+                <VerificationDocumentRow
+                  label="Variable Pay Letter"
+                  document={verification?.variablePayLetter}
+                  documentType="VARIABLE_PAY_LETTER"
+                  required
+                  onUpload={handleUploadDocument}
+                  onDownload={onDownloadDocument}
+                  onDelete={onDeleteDocument}
+                  uploadingType={uploadingType}
+                />
+
                 {relievingLetterRequired && (
                   <VerificationDocumentRow
-                    label="Relieving Letter"
+                    label="Relieving Letter (if available)"
                     document={verification?.relievingLetter}
                     documentType="RELIEVING_LETTER"
-                    required
                     onUpload={handleUploadDocument}
                     onDownload={onDownloadDocument}
                     onDelete={onDeleteDocument}
@@ -513,9 +528,17 @@ export default function EmploymentVerificationDrawer({
                   variant="outline"
                   onClick={handleTriggerVerification}
                   isLoading={triggering}
+                  isDisabled={!requiredDocumentsPresent}
                 >
                   Verify my employment
                 </Button>
+              )}
+
+              {!verificationAlreadyTriggered && !requiredDocumentsPresent && (
+                <Text mt={2} fontSize="xs" color="gray.500">
+                  Upload both the Last Increment Letter and Variable Pay Letter
+                  to submit your verification.
+                </Text>
               )}
             </Box>
           </Stack>

@@ -63,8 +63,12 @@ public class SecurityConfig {
                                 "/*.map"
                         ).permitAll()
 
-                        // Admin endpoints
+                        // Admin candidate management — ADMIN only
                         .requestMatchers("/api/v1/admin/candidates/**")
+                        .hasRole("ADMIN")
+
+                        // Employment verification review — ADMIN only
+                        .requestMatchers("/api/v1/admin/employment-verifications/**")
                         .hasRole("ADMIN")
 
                         // Agreement administration - ADMIN only
@@ -76,6 +80,10 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/api/v1/consents/agreements/*/history"
                         ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                                "/api/v1/candidates/me/employment-verification/**"
+                        ).hasRole("CANDIDATE")
 
                         // Current published agreements - public
                         .requestMatchers(
