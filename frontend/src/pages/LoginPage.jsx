@@ -116,9 +116,20 @@ export default function LoginPage() {
         }),
       );
 
-      navigate(pendingVerification ? "/register/verification" : "/candidate", {
-        replace: true,
-      });
+      const role = response.data.user?.role;
+
+      if (role === "ADMIN") {
+        navigate("/admin", { replace: true });
+      } else if (role === "COMPANY") {
+        navigate("/employer", { replace: true });
+      } else {
+        navigate(
+          pendingVerification ? "/register/verification" : "/candidate",
+          {
+            replace: true,
+          },
+        );
+      }
     } catch (e) {
       setError(e.response?.data?.message || "Invalid email or password.");
     } finally {

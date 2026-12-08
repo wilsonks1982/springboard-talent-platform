@@ -8,6 +8,7 @@ import org.wilsonks.backend.service.CandidateService;
 
 import org.wilsonks.backend.dto.requests.ProfileVisibilityRequest;
 import org.wilsonks.backend.dto.responses.ProfileVisibilityResponse;
+import org.wilsonks.backend.dto.responses.PublishProfileResponse;
 
 import java.util.UUID;
 
@@ -24,6 +25,15 @@ public class CandidateController {
         UUID userId = (UUID) authentication.getPrincipal();
 
         return candidateService.getMyProfile(userId);
+    }
+
+    @PostMapping("/me/publish")
+    public PublishProfileResponse publishMyProfile(
+            Authentication authentication
+    ) {
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        return candidateService.publishMyProfile(userId);
     }
 
     @GetMapping("/me/visibility")

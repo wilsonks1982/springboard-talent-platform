@@ -31,6 +31,9 @@ import EmployerLandingPage from "../pages/employer/EmployerLandingPage";
 
 import WhatsAppVerificationPage from "../pages/registration/WhatsAppVerificationPage";
 
+import AdminRoute from "./AdminRoute";
+import AdminConsolePage from "../pages/admin/AdminConsolePage";
+
 import { ROUTES } from "./routePaths";
 
 export default function AppRoutes() {
@@ -88,6 +91,14 @@ export default function AppRoutes() {
           path={ROUTES.REGISTER_CONFIRMATION}
           element={<ConfirmationPage />}
         />
+      </Route>
+
+      {/* =====================================================
+          ADMIN PROTECTED
+      ===================================================== */}
+
+      <Route element={<AdminRoute />}>
+        <Route path={ROUTES.ADMIN} element={<AdminConsolePage />} />
       </Route>
 
       {/* =====================================================

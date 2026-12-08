@@ -250,6 +250,26 @@ public class Candidate implements Persistable<UUID> {
     )
     private CandidateIntent intent;
 
+
+    // Candidate Profile Publication
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "publication_status", length = 20, nullable = false)
+    private ProfilePublicationStatus publicationStatus =
+            ProfilePublicationStatus.DRAFT;
+
+    @Column(name = "unpublish_note", length = 1000)
+    private String unpublishNote;
+
+    @Column(name = "unpublish_section", length = 100)
+    private String unpublishSection;
+
+    @Column(name = "unpublished_at")
+    private OffsetDateTime unpublishedAt;
+
+    @Column(name = "published_at")
+    private OffsetDateTime publishedAt;
+
     @Transient
     private boolean newEntity = true;
 

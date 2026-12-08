@@ -26,7 +26,13 @@ public record CandidateResponse(UserProfileResponse user,
                                 List<CandidateAchievementResponse> achievements,
                                 List<CandidateReferenceResponse> references,
 
-                                CandidateDocumentResponse resume) {
+                                CandidateDocumentResponse resume,
+                                String publicationStatus,
+                                String unpublishNote,
+                                String unpublishSection,
+                                OffsetDateTime unpublishedAt,
+                                OffsetDateTime publishedAt
+                                ) {
 
     public static CandidateResponse of(Candidate candidate, CandidateDocumentResponse resume) {
 
@@ -55,7 +61,15 @@ public record CandidateResponse(UserProfileResponse user,
                 candidate.getAchievements().stream().map(CandidateAchievementResponse::of).toList(),
 
                 candidate.getReferences().stream().map(CandidateReferenceResponse::of).toList(),
-                resume
+                resume,
+                candidate.getPublicationStatus() != null
+                        ? candidate.getPublicationStatus().name()
+                        : "DRAFT",
+
+                candidate.getUnpublishNote(),
+                candidate.getUnpublishSection(),
+                candidate.getUnpublishedAt(),
+                candidate.getPublishedAt()
         );
 
     }

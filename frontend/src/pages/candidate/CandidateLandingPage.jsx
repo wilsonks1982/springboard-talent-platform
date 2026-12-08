@@ -79,6 +79,10 @@ export default function CandidateLandingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [publishing, setPublishing] = useState(false);
+  const [publicationErrors, setPublicationErrors] = useState([]);
+  const [publicationSuccess, setPublicationSuccess] = useState("");
+
   const [experiences, setExperiences] = useState([]);
   const [experienceDrawerOpen, setExperienceDrawerOpen] = useState(false);
   const [editingExperience, setEditingExperience] = useState(null);
@@ -207,6 +211,51 @@ export default function CandidateLandingPage() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handlePublishProfile() {
+    try {
+      setPublishing(true);
+      setPublicationErrors([]);
+      setPublicationSuccess("");
+
+      const result = await candidateApi.publishMyProfile();
+
+      if (!result?.published) {
+        setPublicationErrors(
+          Array.isArray(result?.errors) && result.errors.length > 0
+            ? result.errors
+            : [
+                "Your profile could not be published. Please review your details and try again.",
+              ],
+        );
+        return;
+      }
+
+      // Reload the profile so the UI reflects the persisted publication status
+      // and the latest Admin feedback fields returned by the backend.
+      const updatedCandidate = await candidateApi.getMe();
+      setCandidate(updatedCandidate);
+
+      setPublicationSuccess("Your profile has been published successfully.");
+    } catch (err) {
+      console.error("Failed to publish candidate profile", err);
+
+      const responseData = err.response?.data;
+      const responseErrors = responseData?.errors;
+
+      setPublicationErrors(
+        Array.isArray(responseErrors) && responseErrors.length > 0
+          ? responseErrors
+          : [
+              responseData?.message ||
+                responseData?.error ||
+                "Unable to publish your profile. Please try again.",
+            ],
+      );
+    } finally {
+      setPublishing(false);
     }
   }
 
@@ -774,6 +823,124 @@ export default function CandidateLandingPage() {
                 </Text>
               </Box>
             </Flex>
+
+            {/* =====================================================
+                PROFILE PUBLICATION
+            ====================================================== */}
+            <Stack spacing={3} mb={5}>
+              {candidate.publicationStatus === "PUBLISHED" ? (
+                <Alert
+                  status="success"
+                  borderRadius="5px"
+                  bg="green.50"
+                  border="1px solid"
+                  borderColor="green.200"
+                >
+                  <AlertIcon />
+                  <Box>
+                    <Text fontWeight="700">Your profile is published</Text>
+                    <Text fontSize="sm" mt={1}>
+                      Your profile is available according to your visibility
+                      settings.
+                    </Text>
+                  </Box>
+                </Alert>
+              ) : (
+                <Box
+                  p={5}
+                  bg="white"
+                  border="1px solid"
+                  borderColor="cream.300"
+                  borderRadius="5px"
+                >
+                  <Flex
+                    justify="space-between"
+                    align={{ base: "flex-start", md: "center" }}
+                    direction={{ base: "column", md: "row" }}
+                    gap={3}
+                  >
+                    <Box>
+                      <Text fontWeight="700" color="brand.500">
+                        Your profile is currently in Draft
+                      </Text>
+                      <Text fontSize="sm" color="taupe.500" mt={1}>
+                        Review your profile and publish it when you're ready.
+                      </Text>
+                    </Box>
+
+                    <Button
+                      colorScheme="teal"
+                      onClick={handlePublishProfile}
+                      isLoading={publishing}
+                      loadingText="Publishing..."
+                      isDisabled={publishing}
+                    >
+                      Publish Profile
+                    </Button>
+                  </Flex>
+                </Box>
+              )}
+
+              {candidate.unpublishNote && (
+                <Alert
+                  status="warning"
+                  borderRadius="5px"
+                  alignItems="flex-start"
+                >
+                  <AlertIcon mt={1} />
+                  <Box>
+                    <Text fontWeight="700">
+                      Changes requested by Springboard Admin
+                    </Text>
+                    <Text fontSize="sm" mt={2}>
+                      <Text as="span" fontWeight="700">
+                        Section:{" "}
+                      </Text>
+                      {candidate.unpublishSection || "Not specified"}
+                    </Text>
+                    <Text fontSize="sm" mt={1}>
+                      <Text as="span" fontWeight="700">
+                        Note:{" "}
+                      </Text>
+                      {candidate.unpublishNote}
+                    </Text>
+                    <Text fontSize="sm" mt={2}>
+                      Please correct the requested information and publish your
+                      profile again.
+                    </Text>
+                  </Box>
+                </Alert>
+              )}
+
+              {publicationErrors.length > 0 && (
+                <Alert
+                  status="error"
+                  borderRadius="5px"
+                  alignItems="flex-start"
+                >
+                  <AlertIcon mt={1} />
+                  <Box>
+                    <Text fontWeight="700" mb={2}>
+                      Your profile could not be published
+                    </Text>
+                    <Stack spacing={1}>
+                      {publicationErrors.map((message, index) => (
+                        <Text fontSize="sm" key={`${index}-${message}`}>
+                          • {message}
+                        </Text>
+                      ))}
+                    </Stack>
+                  </Box>
+                </Alert>
+              )}
+
+              {publicationSuccess && (
+                <Alert status="success" borderRadius="5px">
+                  <AlertIcon />
+                  <Text fontSize="sm">{publicationSuccess}</Text>
+                </Alert>
+              )}
+            </Stack>
 
             <Box
               display={{

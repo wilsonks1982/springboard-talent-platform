@@ -38,5 +38,9 @@ export default function PublicRoute() {
     return <Navigate to={ROUTES.EMPLOYER} replace />;
   }
 
+  if (user?.role === "ADMIN") {
+    return <Navigate to={ROUTES.ADMIN} replace />;
+  }
+
   return <Navigate to={ROUTES.CANDIDATE} replace />;
 }

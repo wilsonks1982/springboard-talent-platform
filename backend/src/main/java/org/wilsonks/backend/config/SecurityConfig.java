@@ -63,6 +63,10 @@ public class SecurityConfig {
                                 "/*.map"
                         ).permitAll()
 
+                        // Admin endpoints
+                        .requestMatchers("/api/v1/admin/candidates/**")
+                        .hasRole("ADMIN")
+
                         // Agreement administration - ADMIN only
                         .requestMatchers("/api/v1/consents/admin/**")
                         .hasRole("ADMIN")
