@@ -11,6 +11,8 @@ export const adminCandidateApi = {
 
   getAll: () => api.get("/admin/candidates"),
 
+  getDirectory: (params) => api.get("/admin/candidates/directory", { params }),
+
   getById: (candidateId) => api.get(`/admin/candidates/${candidateId}`),
 
   unpublish: (candidateId, payload) =>

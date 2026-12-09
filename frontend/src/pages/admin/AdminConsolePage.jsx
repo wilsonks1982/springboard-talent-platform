@@ -61,11 +61,11 @@ const displayValue = (value) => {
 
 function ProfileData({ data }) {
   if (data === null || data === undefined || data === "") {
-    return <Text color="#8B7C7D">—</Text>;
+    return <Text color="taupe.500">—</Text>;
   }
 
   if (Array.isArray(data)) {
-    if (!data.length) return <Text color="#8B7C7D">No records</Text>;
+    if (!data.length) return <Text color="taupe.500">No records</Text>;
     return (
       <VStack align="stretch" spacing={3}>
         {data.map((item, index) => (
@@ -80,7 +80,7 @@ function ProfileData({ data }) {
               <Grid templateColumns={{ base: "1fr", md: "1fr 1fr" }} gap={3}>
                 {Object.entries(item).map(([key, value]) => (
                   <GridItem key={key}>
-                    <Text fontSize="xs" color="#8B7C7D" fontWeight="700">
+                    <Text fontSize="xs" color="taupe.500" fontWeight="700">
                       {formatLabel(key)}
                     </Text>
                     <Box fontSize="sm" mt={1}>
@@ -102,12 +102,12 @@ function ProfileData({ data }) {
     const entries = Object.entries(data).filter(
       ([, value]) => value !== null && value !== undefined && value !== "",
     );
-    if (!entries.length) return <Text color="#8B7C7D">—</Text>;
+    if (!entries.length) return <Text color="taupe.500">—</Text>;
     return (
       <Grid templateColumns={{ base: "1fr", md: "1fr 1fr" }} gap={3}>
         {entries.map(([key, value]) => (
           <GridItem key={key}>
-            <Text fontSize="xs" color="#8B7C7D" fontWeight="700">
+            <Text fontSize="xs" color="taupe.500" fontWeight="700">
               {formatLabel(key)}
             </Text>
             <Box fontSize="sm" mt={1}>
@@ -135,6 +135,24 @@ export default function AdminConsolePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [directoryTab, setDirectoryTab] = useState("candidates");
+  const [directorySearch, setDirectorySearch] = useState("");
+  const [directoryRows, setDirectoryRows] = useState([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState("");
+  const [directoryPage, setDirectoryPage] = useState(0);
+  const [directoryTotalPages, setDirectoryTotalPages] = useState(0);
+  const [directoryTotalElements, setDirectoryTotalElements] = useState(0);
+  const DIRECTORY_PAGE_SIZE = 25;
+  const [directoryFilters, setDirectoryFilters] = useState({
+    profileStatus: "",
+    source: "",
+    referringPartner: "",
+    employmentVerificationStatus: "",
+    profileVisibility: "",
+    registeredFrom: "",
+    registeredTo: "",
+  });
 
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [note, setNote] = useState("");
@@ -147,7 +165,7 @@ export default function AdminConsolePage() {
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeViewLoading, setResumeViewLoading] = useState(false);
 
-  const [activeSection, setActiveSection] = useState("dashboard");
+  const [activeSection, setActiveSection] = useState("home");
   const [pendingVerifications, setPendingVerifications] = useState([]);
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [verificationError, setVerificationError] = useState("");
@@ -245,8 +263,67 @@ export default function AdminConsolePage() {
     }
   };
 
+  const loadDirectory = async (
+    requestedPage = directoryPage,
+    overrides = {},
+  ) => {
+    try {
+      setDirectoryLoading(true);
+      setDirectoryError("");
+
+      const params = {
+        page: requestedPage,
+        size: DIRECTORY_PAGE_SIZE,
+      };
+      const activeSearch = overrides.search ?? directorySearch;
+      const activeFilters = overrides.filters ?? directoryFilters;
+      if (activeSearch.trim()) params.q = activeSearch.trim();
+      if (activeFilters.profileStatus) {
+        params.publicationStatus = activeFilters.profileStatus;
+      }
+      if (activeFilters.employmentVerificationStatus) {
+        params.employmentVerificationStatus =
+          activeFilters.employmentVerificationStatus;
+      }
+      if (activeFilters.profileVisibility) {
+        params.profileVisibility = activeFilters.profileVisibility;
+      }
+      if (activeFilters.source) params.source = activeFilters.source.trim();
+      if (activeFilters.referringPartner) {
+        params.referringPartner = activeFilters.referringPartner.trim();
+      }
+      if (activeFilters.registeredFrom) {
+        params.registeredFrom = activeFilters.registeredFrom;
+      }
+      if (activeFilters.registeredTo) {
+        params.registeredTo = activeFilters.registeredTo;
+      }
+
+      const response = await adminCandidateApi.getDirectory(params);
+      const pageData = response.data || {};
+      setDirectoryRows(Array.isArray(pageData.content) ? pageData.content : []);
+      setDirectoryPage(
+        Number.isInteger(pageData.number) ? pageData.number : requestedPage,
+      );
+      setDirectoryTotalPages(
+        Number.isInteger(pageData.totalPages) ? pageData.totalPages : 0,
+      );
+      setDirectoryTotalElements(
+        Number.isInteger(pageData.totalElements) ? pageData.totalElements : 0,
+      );
+    } catch (e) {
+      setDirectoryRows([]);
+      setDirectoryError(
+        e.response?.data?.message || "Unable to load the candidate directory.",
+      );
+    } finally {
+      setDirectoryLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadCandidates();
+    loadPendingVerifications();
   }, []);
 
   const filteredCandidates = useMemo(() => {
@@ -261,6 +338,10 @@ export default function AdminConsolePage() {
     );
   }, [candidates, search]);
 
+  const updateDirectoryFilter = (key, value) => {
+    setDirectoryFilters((current) => ({ ...current, [key]: value }));
+  };
+
   const publishedCount = candidates.filter(
     (c) => c.publicationStatus === "PUBLISHED",
   ).length;
@@ -268,6 +349,18 @@ export default function AdminConsolePage() {
   const draftCount = candidates.filter(
     (c) => c.publicationStatus === "DRAFT",
   ).length;
+
+  const oldestVerificationAge = useMemo(() => {
+    const dates = pendingVerifications
+      .map((item) => item.verificationTriggeredAt)
+      .filter(Boolean)
+      .map((value) => new Date(value).getTime())
+      .filter((value) => Number.isFinite(value));
+
+    if (!dates.length) return null;
+    const oldest = Math.min(...dates);
+    return Math.max(0, Math.floor((Date.now() - oldest) / 86400000));
+  }, [pendingVerifications]);
 
   const closeUnpublish = () => {
     setSelectedCandidate(null);
@@ -393,14 +486,9 @@ export default function AdminConsolePage() {
   };
 
   return (
-    <Box minH="100vh" bg="#F7F5F2" color="#30262B">
+    <Box minH="100vh" bg="cream.100" color="charcoal.800">
       {/* Header */}
-      <Box
-        bg="#FFFFFF"
-        borderBottom="1px solid"
-        borderColor="#EAE3DC"
-        boxShadow="0 2px 12px rgba(44, 25, 32, 0.035)"
-      >
+      <Box bg="white" borderBottom="1px solid" borderColor="cream.400">
         <Container maxW="1440px" py={4} px={{ base: 5, md: 8 }}>
           <Flex justify="space-between" align="center" gap={4} wrap="wrap">
             <Box>
@@ -424,7 +512,7 @@ export default function AdminConsolePage() {
                 <Text fontSize="13px" fontWeight="700">
                   {user?.fullName || "Administrator"}
                 </Text>
-                <Text fontSize="11px" color="#8B7C7D">
+                <Text fontSize="11px" color="taupe.500">
                   Platform Administrator
                 </Text>
               </Box>
@@ -437,37 +525,33 @@ export default function AdminConsolePage() {
         </Container>
       </Box>
 
-      <Container
-        maxW="1680px"
-        py={{ base: 4, lg: 7 }}
-        px={{ base: 3, md: 6, xl: 8 }}
-      >
+      <Container maxW="1600px" py={8} px={{ base: 3, md: 6 }}>
         <Flex align="stretch" gap={6} direction={{ base: "column", lg: "row" }}>
-          {/* Refined sticky navigation */}
+          {/* Sticky full-height sidebar */}
           <Box
-            width={{ base: "100%", lg: "276px" }}
-            minW={{ lg: "276px" }}
-            height={{ base: "auto", lg: "calc(100vh - 112px)" }}
-            minH={{ base: "auto", lg: "560px" }}
+            width={{ base: "100%", lg: "270px" }}
+            minW={{ lg: "270px" }}
+            minH={{ base: "auto", lg: "calc(100vh - 112px)" }}
+            height={{ lg: "calc(100vh - 112px)" }}
+            alignSelf="stretch"
             position={{ base: "static", lg: "sticky" }}
-            top={{ lg: "20px" }}
-            alignSelf="flex-start"
-            bg="#FFFFFF"
-            color="#3D2630"
-            border="1px solid #E9E1DA"
-            borderRadius="18px"
+            top={{ lg: "16px" }}
+            bg="#35101F"
+            color="white"
+            borderRadius="xl"
             overflow="hidden"
-            boxShadow="0 8px 28px rgba(54, 27, 39, 0.07)"
+            boxShadow="xl"
           >
-            <Flex direction="column" height="100%" minH={{ lg: "560px" }} p={4}>
-              <HStack spacing={3} px={2} py={3}>
+            <Flex direction="column" height="100%" minH={0} p={4}>
+              {/* Brand header stays visible while navigation scrolls. */}
+              <HStack spacing={3} px={2} py={3} flexShrink={0}>
                 <Flex
-                  width="44px"
-                  height="44px"
+                  width="42px"
+                  height="42px"
                   flexShrink={0}
-                  bg="#F0D59B"
-                  color="#4A1830"
-                  borderRadius="13px"
+                  bg="#E8BD70"
+                  color="#35101F"
+                  borderRadius="lg"
                   align="center"
                   justify="center"
                   fontWeight="900"
@@ -476,242 +560,849 @@ export default function AdminConsolePage() {
                   S
                 </Flex>
                 <Box>
-                  <Text
-                    fontWeight="900"
-                    letterSpacing="0.13em"
-                    fontSize="sm"
-                    color="#4A1830"
-                  >
+                  <Text fontWeight="900" letterSpacing="0.12em" color="#FFFFFF">
                     SPRINGBOARD
                   </Text>
-                  <Text
-                    fontSize="10px"
-                    color="#927E82"
-                    letterSpacing="0.09em"
-                    fontWeight="700"
-                  >
+                  <Text fontSize="xs" color="#E7CAD3">
                     ADMIN WORKSPACE
                   </Text>
                 </Box>
               </HStack>
 
-              <Divider borderColor="#EEE7E1" my={3} />
-              <Box>
-                <Text
-                  px={3}
-                  mb={2}
-                  fontSize="10px"
-                  fontWeight="800"
-                  letterSpacing="0.15em"
-                  color="#A18F8B"
-                >
-                  WORKSPACE
-                </Text>
-                <Button
-                  width="100%"
-                  height="44px"
-                  mb={1}
-                  justifyContent="flex-start"
-                  variant="ghost"
-                  borderRadius="10px"
-                  color={activeSection === "dashboard" ? "#FFFFFF" : "#55434A"}
-                  bg={activeSection === "dashboard" ? "#5B1D38" : "transparent"}
-                  fontWeight={activeSection === "dashboard" ? "700" : "600"}
-                  _hover={{
-                    bg: activeSection === "dashboard" ? "#6D2945" : "#F8F3F0",
-                  }}
-                  onClick={() => setActiveSection("dashboard")}
-                >
-                  <Text
-                    mr={3}
-                    fontSize="lg"
-                    color={
-                      activeSection === "dashboard" ? "#F0D59B" : "#9B7C84"
-                    }
-                  >
-                    ▦
-                  </Text>
-                  Candidate Management
-                </Button>
-                <Button
-                  width="100%"
-                  height="44px"
-                  mb={1}
-                  justifyContent="flex-start"
-                  variant="ghost"
-                  borderRadius="10px"
-                  color={
-                    activeSection === "verifications" ? "#FFFFFF" : "#55434A"
-                  }
-                  bg={
-                    activeSection === "verifications"
-                      ? "#5B1D38"
-                      : "transparent"
-                  }
-                  fontWeight={activeSection === "verifications" ? "700" : "600"}
-                  _hover={{
-                    bg:
-                      activeSection === "verifications" ? "#6D2945" : "#F8F3F0",
-                  }}
-                  onClick={() => {
-                    setActiveSection("verifications");
-                    loadPendingVerifications();
-                    setVerificationNotice("");
-                  }}
-                >
-                  <Text
-                    mr={3}
-                    fontSize="lg"
-                    color={
-                      activeSection === "verifications" ? "#F0D59B" : "#9B7C84"
-                    }
-                  >
-                    ✓
-                  </Text>
-                  <Text>Pending Verifications</Text>
-                  <Spacer />
-                  {pendingVerifications.length > 0 && (
-                    <Badge
-                      bg="#F0D59B"
-                      color="#4A1830"
-                      borderRadius="full"
-                      px={2}
-                    >
-                      {pendingVerifications.length}
-                    </Badge>
-                  )}
-                </Button>
-              </Box>
+              <Divider borderColor="#765064" my={3} flexShrink={0} />
 
-              <Divider borderColor="#EEE7E1" my={4} />
-              <Box>
-                <Text
-                  px={3}
-                  mb={2}
-                  fontSize="10px"
-                  fontWeight="800"
-                  letterSpacing="0.15em"
-                  color="#A18F8B"
-                >
-                  TALENT SERVICES
-                </Text>
-                {[
-                  ["▣", "Find Jobs"],
-                  ["◇", "Interview Preparation"],
-                  ["✦", "Career Coaching"],
-                  ["♧", "Mentoring"],
-                ].map(([symbol, label]) => (
-                  <Button
-                    key={label}
-                    width="100%"
-                    height="42px"
-                    mb={1}
-                    justifyContent="flex-start"
-                    variant="ghost"
-                    borderRadius="10px"
-                    color="#74636A"
-                    fontWeight="600"
-                    isDisabled
-                    opacity={1}
-                    _disabled={{
+              {/* Scrollable navigation: high-contrast labels remain readable,
+                  including disabled items that are not implemented yet. */}
+              <Box
+                flex="1"
+                minH={0}
+                overflowY="scroll"
+                pr={2}
+                sx={{
+                  overscrollBehavior: "contain",
+                  scrollbarGutter: "stable",
+                  "&::-webkit-scrollbar": { width: "7px" },
+                  "&::-webkit-scrollbar-track": {
+                    background: "rgba(255,255,255,0.08)",
+                    borderRadius: "8px",
+                  },
+                  "&::-webkit-scrollbar-thumb": {
+                    background: "#E8BD70",
+                    borderRadius: "8px",
+                    border: "1px solid #35101F",
+                  },
+                  "&::-webkit-scrollbar-thumb:hover": {
+                    background: "#F2D69A",
+                  },
+                  scrollbarWidth: "thin",
+                  scrollbarColor: "#E8BD70 rgba(255,255,255,0.08)",
+                }}
+              >
+                {(() => {
+                  const sectionHeading = {
+                    px: 3,
+                    mb: 2,
+                    mt: 3,
+                    fontSize: "xs",
+                    fontWeight: "800",
+                    letterSpacing: "0.13em",
+                    color: "#E7CAD3",
+                  };
+                  const navButton = {
+                    width: "100%",
+                    minH: "42px",
+                    mb: 1,
+                    px: 3,
+                    justifyContent: "flex-start",
+                    variant: "ghost",
+                    color: "#FFF7FA",
+                    fontSize: "sm",
+                    fontWeight: "600",
+                    borderRadius: "md",
+                    textAlign: "left",
+                    _hover: { bg: "#542039", color: "#FFFFFF" },
+                    _focusVisible: {
+                      boxShadow: "0 0 0 2px #E8BD70",
+                      outline: "none",
+                    },
+                  };
+                  const soonButton = {
+                    ...navButton,
+                    isDisabled: true,
+                    opacity: 1,
+                    color: "#E5D5DB",
+                    _disabled: {
                       opacity: 1,
-                      color: "#74636A",
+                      color: "#E5D5DB",
                       cursor: "not-allowed",
-                    }}
-                    _hover={{ bg: "#F8F3F0" }}
-                  >
-                    <Text mr={3} fontSize="lg" color="#A78A91">
-                      {symbol}
-                    </Text>
-                    <Text>{label}</Text>
-                    <Spacer />
+                      bg: "transparent",
+                    },
+                  };
+                  const soonBadge = (
                     <Badge
+                      ml="auto"
+                      flexShrink={0}
                       fontSize="9px"
-                      letterSpacing="0.04em"
-                      bg="#F2EAF0"
-                      color="#80556B"
-                      borderRadius="full"
+                      letterSpacing="0.06em"
+                      color="#35101F"
+                      bg="#E8BD70"
+                      borderRadius="sm"
                       px={2}
                     >
                       SOON
                     </Badge>
-                  </Button>
-                ))}
+                  );
+
+                  return (
+                    <>
+                      <Text {...sectionHeading}>WORKSPACE</Text>
+                      <Button
+                        {...navButton}
+                        bg={
+                          activeSection === "home" ? "#7A2144" : "transparent"
+                        }
+                        _hover={{
+                          bg: activeSection === "home" ? "#7A2144" : "#542039",
+                        }}
+                        onClick={() => setActiveSection("home")}
+                      >
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ⌂
+                        </Text>
+                        Home
+                      </Button>
+                      <Button
+                        {...navButton}
+                        bg={
+                          activeSection === "directory"
+                            ? "#7A2144"
+                            : "transparent"
+                        }
+                        _hover={{
+                          bg:
+                            activeSection === "directory"
+                              ? "#7A2144"
+                              : "#542039",
+                        }}
+                        onClick={() => {
+                          setActiveSection("directory");
+                          setDirectoryTab("candidates");
+                          loadDirectory(0);
+                        }}
+                      >
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ⌕
+                        </Text>
+                        Directory
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ⌘
+                        </Text>
+                        Talent Search
+                        {soonBadge}
+                      </Button>
+                      <Text {...sectionHeading}>CANDIDATES</Text>
+                      <Button
+                        {...navButton}
+                        bg={
+                          activeSection === "candidates"
+                            ? "#7A2144"
+                            : "transparent"
+                        }
+                        _hover={{
+                          bg:
+                            activeSection === "candidates"
+                              ? "#7A2144"
+                              : "#542039",
+                        }}
+                        onClick={() => setActiveSection("candidates")}
+                      >
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ▦
+                        </Text>
+                        Candidate Management
+                      </Button>
+                      <Button
+                        {...navButton}
+                        bg={
+                          activeSection === "verifications"
+                            ? "#7A2144"
+                            : "transparent"
+                        }
+                        _hover={{
+                          bg:
+                            activeSection === "verifications"
+                              ? "#7A2144"
+                              : "#542039",
+                        }}
+                        onClick={() => {
+                          setActiveSection("verifications");
+                          loadPendingVerifications();
+                          setVerificationNotice("");
+                        }}
+                      >
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ✓
+                        </Text>
+                        Pending Verifications
+                        <Spacer />
+                        {pendingVerifications.length > 0 && (
+                          <Badge colorScheme="orange">
+                            {pendingVerifications.length}
+                          </Badge>
+                        )}
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ⇧
+                        </Text>
+                        Bulk Candidate Import{soonBadge}
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ☷
+                        </Text>
+                        Service Requests{soonBadge}
+                      </Button>
+
+                      <Divider borderColor="#765064" my={3} />
+                      <Text {...sectionHeading}>REVIEWS &amp; OPERATIONS</Text>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ▣
+                        </Text>
+                        Employer Verification{soonBadge}
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ▤
+                        </Text>
+                        Application Review{soonBadge}
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ↗
+                        </Text>
+                        Intro Requests{soonBadge}
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ◎
+                        </Text>
+                        Referral Outreach{soonBadge}
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ▥
+                        </Text>
+                        Engagement Metrics{soonBadge}
+                      </Button>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ▧
+                        </Text>
+                        Brand Pages Awaiting Review{soonBadge}
+                      </Button>
+
+                      <Divider borderColor="#765064" my={3} />
+                      <Text {...sectionHeading}>ADMINISTRATION</Text>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ⚙
+                        </Text>
+                        Admin Accounts &amp; Audit Log{soonBadge}
+                      </Button>
+
+                      <Divider borderColor="#765064" my={3} />
+                      <Text {...sectionHeading}>PROGRAMMES</Text>
+                      <Button {...soonButton}>
+                        <Text as="span" w="22px" color="#E8BD70">
+                          ♧
+                        </Text>
+                        Mentors &amp; Recruitment Partners{soonBadge}
+                      </Button>
+                    </>
+                  );
+                })()}
               </Box>
-              <Spacer />
-              <Divider borderColor="#EEE7E1" my={3} />
-              <HStack px={3} py={1} spacing={2}>
-                <Box
-                  width="7px"
-                  height="7px"
-                  borderRadius="full"
-                  bg="#68A985"
-                />
-                <Text fontSize="xs" color="#9A898D">
-                  Springboard Admin Portal
-                </Text>
-              </HStack>
+
+              <Divider borderColor="#765064" my={3} flexShrink={0} />
+              <Text px={3} fontSize="xs" color="#E7CAD3" flexShrink={0}>
+                Springboard Admin Portal
+              </Text>
             </Flex>
           </Box>
 
           <Box flex="1" minW={0} width="100%">
-            {" "}
-            <Box display={activeSection === "dashboard" ? "block" : "none"}>
+            {activeSection === "home" && (
               <VStack align="stretch" spacing={6}>
                 <Box>
                   <Heading size="md" color="brand.500">
-                    Dashboard Overview
+                    Console Home
                   </Heading>
-                  <Text mt={2} fontSize="14px" color="#786B6D">
-                    Manage candidate profiles and publication status.
+                  <Text mt={2} fontSize="14px" color="taupe.600">
+                    A live overview of work waiting for the Springboard team.
+                  </Text>
+                </Box>
+
+                <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={4}>
+                  <Box
+                    bg="white"
+                    p={5}
+                    border="1px solid"
+                    borderColor="cream.400"
+                    borderRadius="lg"
+                    boxShadow="sm"
+                  >
+                    <Text fontSize="sm" color="taupe.600">
+                      Verification Requests
+                    </Text>
+                    <Heading size="2xl" color="brand.500" mt={2}>
+                      {verificationLoading ? "—" : pendingVerifications.length}
+                    </Heading>
+                    <Text fontSize="xs" color="taupe.500" mt={2}>
+                      {oldestVerificationAge === null
+                        ? "No waiting requests"
+                        : `Oldest waiting: ${oldestVerificationAge} day${oldestVerificationAge === 1 ? "" : "s"}`}
+                    </Text>
+                    <Button
+                      mt={4}
+                      size="sm"
+                      variant="outlineGold"
+                      onClick={() => setActiveSection("verifications")}
+                    >
+                      Open queue
+                    </Button>
+                  </Box>
+
+                  {[
+                    "Service Requests",
+                    "Employers Pending Verification",
+                    "Applications in Review",
+                    "Intro Requests Stalled",
+                    "Repeat Requests Open",
+                    "Referral Leads Untouched",
+                    "Brand Pages Awaiting Review",
+                  ].map((label) => (
+                    <Box
+                      key={label}
+                      bg="white"
+                      p={5}
+                      border="1px solid"
+                      borderColor="cream.400"
+                      borderRadius="lg"
+                      boxShadow="sm"
+                    >
+                      <Text fontSize="sm" color="taupe.600">
+                        {label}
+                      </Text>
+                      <Heading size="2xl" color="taupe.500" mt={2}>
+                        —
+                      </Heading>
+                      <Text fontSize="xs" color="taupe.500" mt={2}>
+                        Coming soon · backend queue not connected
+                      </Text>
+                    </Box>
+                  ))}
+                </SimpleGrid>
+
+                <Box
+                  bg="white"
+                  p={5}
+                  border="1px solid"
+                  borderColor="cream.400"
+                  borderRadius="lg"
+                >
+                  <Heading size="sm" color="brand.500">
+                    Quick access
+                  </Heading>
+                  <Text fontSize="sm" color="taupe.600" mt={1} mb={4}>
+                    Open an existing admin workspace.
+                  </Text>
+                  <HStack spacing={3} wrap="wrap">
+                    <Button
+                      variant="outlineGold"
+                      onClick={() => setActiveSection("directory")}
+                    >
+                      Directory
+                    </Button>
+                    <Button
+                      variant="outlineGold"
+                      onClick={() => setActiveSection("candidates")}
+                    >
+                      Candidate Management
+                    </Button>
+                    <Button
+                      variant="outlineGold"
+                      onClick={() => {
+                        setActiveSection("verifications");
+                        loadPendingVerifications();
+                      }}
+                    >
+                      Pending Verifications
+                    </Button>
+                  </HStack>
+                </Box>
+              </VStack>
+            )}
+
+            {activeSection === "directory" && (
+              <VStack align="stretch" spacing={5}>
+                <Box>
+                  <Heading size="md" color="brand.500">
+                    Directory
+                  </Heading>
+                  <Text mt={2} fontSize="14px" color="taupe.600">
+                    Find existing candidate and employer records.
+                  </Text>
+                </Box>
+
+                <HStack spacing={2}>
+                  <Button
+                    variant={
+                      directoryTab === "candidates" ? "solid" : "outlineGold"
+                    }
+                    colorScheme={
+                      directoryTab === "candidates" ? "pink" : undefined
+                    }
+                    onClick={() => setDirectoryTab("candidates")}
+                  >
+                    Candidates
+                  </Button>
+                  <Button
+                    variant={
+                      directoryTab === "employers" ? "solid" : "outlineGold"
+                    }
+                    colorScheme={
+                      directoryTab === "employers" ? "pink" : undefined
+                    }
+                    onClick={() => setDirectoryTab("employers")}
+                  >
+                    Employers
+                  </Button>
+                </HStack>
+
+                {directoryTab === "employers" ? (
+                  <Box
+                    bg="white"
+                    border="1px solid"
+                    borderColor="cream.400"
+                    borderRadius="lg"
+                    p={8}
+                    textAlign="center"
+                  >
+                    <Heading size="sm" color="brand.500">
+                      Employer Directory
+                    </Heading>
+                    <Text color="taupe.600" fontSize="sm" mt={2}>
+                      Employer search will be available when the employer
+                      directory API is implemented.
+                    </Text>
+                    <Badge mt={3} colorScheme="purple">
+                      Coming soon
+                    </Badge>
+                  </Box>
+                ) : (
+                  <Box
+                    bg="white"
+                    border="1px solid"
+                    borderColor="cream.400"
+                    borderRadius="lg"
+                    overflow="hidden"
+                  >
+                    <Box p={5} borderBottom="1px solid" borderColor="cream.300">
+                      <Flex
+                        justify="space-between"
+                        align={{ base: "stretch", md: "center" }}
+                        direction={{ base: "column", md: "row" }}
+                        gap={3}
+                      >
+                        <Box>
+                          <Heading size="sm" color="brand.500">
+                            Find Candidates
+                          </Heading>
+                          <Text fontSize="xs" color="taupe.500" mt={1}>
+                            Search by name, email, phone or candidate code.
+                          </Text>
+                        </Box>
+                        <HStack>
+                          <Input
+                            value={directorySearch}
+                            onChange={(e) => setDirectorySearch(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") loadDirectory(0);
+                            }}
+                            placeholder="Name, email, phone or code"
+                            maxW={{ base: "100%", md: "330px" }}
+                          />
+                          <Button
+                            variant="solid"
+                            colorScheme="pink"
+                            onClick={() => loadDirectory(0)}
+                            isLoading={directoryLoading}
+                          >
+                            Search
+                          </Button>
+                          <Button
+                            variant="outlineGold"
+                            onClick={() => loadDirectory(directoryPage)}
+                            isLoading={directoryLoading}
+                          >
+                            Refresh
+                          </Button>
+                        </HStack>
+                      </Flex>
+                      <SimpleGrid
+                        columns={{ base: 1, sm: 2, lg: 4 }}
+                        spacing={3}
+                        mt={4}
+                      >
+                        <FormControl>
+                          <FormLabel fontSize="xs">Profile status</FormLabel>
+                          <Select
+                            size="sm"
+                            placeholder="All statuses"
+                            value={directoryFilters.profileStatus}
+                            onChange={(e) =>
+                              updateDirectoryFilter(
+                                "profileStatus",
+                                e.target.value,
+                              )
+                            }
+                          >
+                            <option value="PUBLISHED">Published</option>
+                            <option value="DRAFT">Draft</option>
+                            <option value="PLACED">Placed</option>
+                            <option value="INACTIVE">Inactive</option>
+                          </Select>
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">
+                            Employment verification
+                          </FormLabel>
+                          <Select
+                            size="sm"
+                            placeholder="All statuses"
+                            value={
+                              directoryFilters.employmentVerificationStatus
+                            }
+                            onChange={(e) =>
+                              updateDirectoryFilter(
+                                "employmentVerificationStatus",
+                                e.target.value,
+                              )
+                            }
+                          >
+                            <option value="NOT_VERIFIED">Not verified</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="VERIFIED">Verified</option>
+                            <option value="DISCREPANCY_FOUND">
+                              Discrepancy found
+                            </option>
+                          </Select>
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">
+                            Profile visibility
+                          </FormLabel>
+                          <Select
+                            size="sm"
+                            placeholder="All visibility"
+                            value={directoryFilters.profileVisibility}
+                            onChange={(e) =>
+                              updateDirectoryFilter(
+                                "profileVisibility",
+                                e.target.value,
+                              )
+                            }
+                          >
+                            <option value="PRIVATE">Private</option>
+                            <option value="PUBLIC">Public</option>
+                            <option value="LET_EMPLOYERS_SEE_ME">
+                              Let employers see me
+                            </option>
+                          </Select>
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Source</FormLabel>
+                          <Input
+                            size="sm"
+                            placeholder="Exact source"
+                            value={directoryFilters.source}
+                            onChange={(e) =>
+                              updateDirectoryFilter("source", e.target.value)
+                            }
+                          />
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Referring partner</FormLabel>
+                          <Input
+                            size="sm"
+                            placeholder="Partner name"
+                            value={directoryFilters.referringPartner}
+                            onChange={(e) =>
+                              updateDirectoryFilter(
+                                "referringPartner",
+                                e.target.value,
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Registered from</FormLabel>
+                          <Input
+                            size="sm"
+                            type="date"
+                            value={directoryFilters.registeredFrom}
+                            onChange={(e) =>
+                              updateDirectoryFilter(
+                                "registeredFrom",
+                                e.target.value,
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Registered to</FormLabel>
+                          <Input
+                            size="sm"
+                            type="date"
+                            value={directoryFilters.registeredTo}
+                            onChange={(e) =>
+                              updateDirectoryFilter(
+                                "registeredTo",
+                                e.target.value,
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <Flex align="end">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setDirectorySearch("");
+                              const emptyFilters = {
+                                profileStatus: "",
+                                source: "",
+                                referringPartner: "",
+                                employmentVerificationStatus: "",
+                                profileVisibility: "",
+                                registeredFrom: "",
+                                registeredTo: "",
+                              };
+                              setDirectoryFilters(emptyFilters);
+                              setDirectoryPage(0);
+                              loadDirectory(0, {
+                                search: "",
+                                filters: emptyFilters,
+                              });
+                            }}
+                          >
+                            Clear filters
+                          </Button>
+                        </Flex>
+                      </SimpleGrid>
+                    </Box>
+
+                    {directoryError && (
+                      <Alert status="error" mx={5} mt={4} width="auto">
+                        <AlertIcon />
+                        {directoryError}
+                      </Alert>
+                    )}
+                    {directoryLoading ? (
+                      <Flex justify="center" py={12}>
+                        <Spinner size="lg" color="accent.500" />
+                      </Flex>
+                    ) : (
+                      <Box overflowX="auto">
+                        <Table size="sm">
+                          <Thead bg="cream.100">
+                            <Tr>
+                              <Th>Candidate Code</Th>
+                              <Th>Candidate</Th>
+                              <Th>City</Th>
+                              <Th>Profile Status</Th>
+                              <Th>Source</Th>
+                              <Th>Registered</Th>
+                              <Th>Completion</Th>
+                            </Tr>
+                          </Thead>
+                          <Tbody>
+                            {directoryRows.map((candidate) => (
+                              <Tr
+                                key={candidate.candidateId}
+                                _hover={{ bg: "cream.100", cursor: "pointer" }}
+                                onClick={() => openCandidateProfile(candidate)}
+                              >
+                                <Td>
+                                  {candidate.candidateCode ||
+                                    candidate.code ||
+                                    candidate.candidateId ||
+                                    "—"}
+                                </Td>
+                                <Td>
+                                  <Text fontWeight="700">
+                                    {candidate.fullName ||
+                                      candidate.name ||
+                                      "—"}
+                                  </Text>
+                                  <Text fontSize="xs" color="taupe.500">
+                                    {candidate.email || ""}
+                                  </Text>
+                                </Td>
+                                <Td>{candidate.city || "—"}</Td>
+                                <Td>
+                                  <Badge
+                                    colorScheme={
+                                      (candidate.profileStatus ||
+                                        candidate.publicationStatus) ===
+                                      "PUBLISHED"
+                                        ? "green"
+                                        : "orange"
+                                    }
+                                  >
+                                    {candidate.profileStatus ||
+                                      candidate.publicationStatus ||
+                                      "—"}
+                                  </Badge>
+                                </Td>
+                                <Td>
+                                  {candidate.source ||
+                                    candidate.registrationSource ||
+                                    "—"}
+                                </Td>
+                                <Td>
+                                  {candidate.dateRegistered ||
+                                  candidate.registeredAt ||
+                                  candidate.createdAt
+                                    ? new Date(
+                                        candidate.dateRegistered ||
+                                          candidate.registeredAt ||
+                                          candidate.createdAt,
+                                      ).toLocaleDateString()
+                                    : "—"}
+                                </Td>
+                                <Td>
+                                  {candidate.completionPercentage != null
+                                    ? `${candidate.completionPercentage}%`
+                                    : "—"}
+                                </Td>
+                              </Tr>
+                            ))}
+                            {directoryRows.length === 0 && (
+                              <Tr>
+                                <Td colSpan={7}>
+                                  <Text
+                                    textAlign="center"
+                                    color="taupe.500"
+                                    py={8}
+                                  >
+                                    No matching candidates found.
+                                  </Text>
+                                </Td>
+                              </Tr>
+                            )}
+                          </Tbody>
+                        </Table>
+                      </Box>
+                    )}
+                    <Flex
+                      justify="space-between"
+                      align={{ base: "stretch", md: "center" }}
+                      direction={{ base: "column", md: "row" }}
+                      gap={3}
+                      p={4}
+                      borderTop="1px solid"
+                      borderColor="cream.300"
+                    >
+                      <Text fontSize="xs" color="taupe.500">
+                        {directoryTotalElements} candidate(s) · Page{" "}
+                        {directoryTotalPages ? directoryPage + 1 : 0} of{" "}
+                        {directoryTotalPages}
+                      </Text>
+                      <HStack spacing={2}>
+                        <Button
+                          size="sm"
+                          variant="outlineGold"
+                          isDisabled={directoryPage <= 0 || directoryLoading}
+                          onClick={() => loadDirectory(directoryPage - 1)}
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outlineGold"
+                          isDisabled={
+                            directoryTotalPages === 0 ||
+                            directoryPage + 1 >= directoryTotalPages ||
+                            directoryLoading
+                          }
+                          onClick={() => loadDirectory(directoryPage + 1)}
+                        >
+                          Next
+                        </Button>
+                      </HStack>
+                    </Flex>
+                  </Box>
+                )}
+              </VStack>
+            )}
+
+            <Box display={activeSection === "candidates" ? "block" : "none"}>
+              <VStack align="stretch" spacing={7}>
+                <Box>
+                  <Heading size="md" color="brand.500">
+                    Candidate Management
+                  </Heading>
+                  <Text mt={2} fontSize="14px" color="taupe.600">
+                    Review candidate profiles and manage publication status.
                   </Text>
                 </Box>
 
                 <SimpleGrid columns={{ base: 1, md: 3 }} spacing={5}>
                   <Stat
-                    bg="#FFFFFF"
+                    bg="white"
                     p={6}
                     border="1px solid"
-                    borderColor="#EAE3DC"
-                    borderRadius="14px"
-                    boxShadow="0 4px 16px rgba(54, 27, 39, 0.035)"
+                    borderColor="cream.400"
+                    borderRadius="8px"
                   >
-                    <StatLabel color="#8B7C7D">Total Candidates</StatLabel>
+                    <StatLabel color="taupe.500">Total Candidates</StatLabel>
                     <StatNumber color="brand.500">
                       {candidates.length}
                     </StatNumber>
                   </Stat>
                   <Stat
-                    bg="#FFFFFF"
+                    bg="white"
                     p={6}
                     border="1px solid"
-                    borderColor="#EAE3DC"
-                    borderRadius="14px"
-                    boxShadow="0 4px 16px rgba(54, 27, 39, 0.035)"
+                    borderColor="cream.400"
+                    borderRadius="8px"
                   >
-                    <StatLabel color="#8B7C7D">Published Profiles</StatLabel>
+                    <StatLabel color="taupe.500">Published Profiles</StatLabel>
                     <StatNumber color="green.600">{publishedCount}</StatNumber>
                   </Stat>
                   <Stat
-                    bg="#FFFFFF"
+                    bg="white"
                     p={6}
                     border="1px solid"
-                    borderColor="#EAE3DC"
-                    borderRadius="14px"
-                    boxShadow="0 4px 16px rgba(54, 27, 39, 0.035)"
+                    borderColor="cream.400"
+                    borderRadius="8px"
                   >
-                    <StatLabel color="#8B7C7D">Draft Profiles</StatLabel>
+                    <StatLabel color="taupe.500">Draft Profiles</StatLabel>
                     <StatNumber color="orange.500">{draftCount}</StatNumber>
                   </Stat>
                 </SimpleGrid>
 
                 <Box
-                  bg="#FFFFFF"
+                  bg="white"
                   border="1px solid"
-                  borderColor="#EAE3DC"
-                  borderRadius="14px"
+                  borderColor="cream.400"
+                  borderRadius="8px"
                   overflow="hidden"
-                  boxShadow="0 4px 18px rgba(54, 27, 39, 0.04)"
                 >
                   <Flex
                     p={5}
@@ -724,7 +1415,7 @@ export default function AdminConsolePage() {
                       <Heading size="md" color="brand.500">
                         Candidate Management
                       </Heading>
-                      <Text mt={1} fontSize="12px" color="#8B7C7D">
+                      <Text mt={1} fontSize="12px" color="taupe.500">
                         Review and manage candidate publication.
                       </Text>
                     </Box>
@@ -759,44 +1450,13 @@ export default function AdminConsolePage() {
                   ) : (
                     <Box overflowX="auto">
                       <Table variant="simple" size="sm">
-                        <Thead bg="#FAF7F4">
+                        <Thead bg="cream.100">
                           <Tr>
-                            <Th
-                              color="#88777A"
-                              fontSize="10px"
-                              letterSpacing="0.08em"
-                            >
-                              Candidate
-                            </Th>
-                            <Th
-                              color="#88777A"
-                              fontSize="10px"
-                              letterSpacing="0.08em"
-                            >
-                              Email
-                            </Th>
-                            <Th
-                              color="#88777A"
-                              fontSize="10px"
-                              letterSpacing="0.08em"
-                            >
-                              Publication
-                            </Th>
-                            <Th
-                              color="#88777A"
-                              fontSize="10px"
-                              letterSpacing="0.08em"
-                            >
-                              Published At
-                            </Th>
-                            <Th
-                              textAlign="right"
-                              color="#88777A"
-                              fontSize="10px"
-                              letterSpacing="0.08em"
-                            >
-                              Action
-                            </Th>
+                            <Th>Candidate</Th>
+                            <Th>Email</Th>
+                            <Th>Publication</Th>
+                            <Th>Published At</Th>
+                            <Th textAlign="right">Action</Th>
                           </Tr>
                         </Thead>
                         <Tbody>
@@ -806,7 +1466,7 @@ export default function AdminConsolePage() {
                                 <Text fontWeight="700">
                                   {candidate.fullName}
                                 </Text>
-                                <Text fontSize="10px" color="#8B7C7D">
+                                <Text fontSize="10px" color="taupe.500">
                                   {candidate.phone}
                                 </Text>
                               </Td>
@@ -853,7 +1513,7 @@ export default function AdminConsolePage() {
                                       Unpublish
                                     </Button>
                                   ) : (
-                                    <Text fontSize="12px" color="#8B7C7D">
+                                    <Text fontSize="12px" color="taupe.500">
                                       Draft
                                     </Text>
                                   )}
@@ -864,7 +1524,11 @@ export default function AdminConsolePage() {
                           {filteredCandidates.length === 0 && (
                             <Tr>
                               <Td colSpan={5}>
-                                <Text py={8} textAlign="center" color="#8B7C7D">
+                                <Text
+                                  py={8}
+                                  textAlign="center"
+                                  color="taupe.500"
+                                >
                                   No candidates found.
                                 </Text>
                               </Td>
@@ -883,7 +1547,7 @@ export default function AdminConsolePage() {
                   <Heading size="md" color="brand.500">
                     Pending Verifications
                   </Heading>
-                  <Text mt={2} fontSize="sm" color="#786B6D">
+                  <Text mt={2} fontSize="sm" color="taupe.600">
                     Review submitted employment documents and approve eligible
                     candidates.
                   </Text>
@@ -925,33 +1589,14 @@ export default function AdminConsolePage() {
                     </Flex>
                   ) : (
                     <Table size="sm">
-                      <Thead bg="#FAF7F4">
+                      <Thead bg="cream.100">
                         <Tr>
-                          <Th
-                            color="#88777A"
-                            fontSize="10px"
-                            letterSpacing="0.08em"
-                          >
-                            Candidate
-                          </Th>
-                          <Th
-                            color="#88777A"
-                            fontSize="10px"
-                            letterSpacing="0.08em"
-                          >
-                            Email
-                          </Th>
+                          <Th>Candidate</Th>
+                          <Th>Email</Th>
                           <Th>Employment Situation</Th>
                           <Th>Submitted</Th>
                           <Th>Documents</Th>
-                          <Th
-                            textAlign="right"
-                            color="#88777A"
-                            fontSize="10px"
-                            letterSpacing="0.08em"
-                          >
-                            Action
-                          </Th>
+                          <Th textAlign="right">Action</Th>
                         </Tr>
                       </Thead>
                       <Tbody>
@@ -961,7 +1606,7 @@ export default function AdminConsolePage() {
                               <Text fontWeight="700">
                                 {item.fullName || "—"}
                               </Text>
-                              <Text fontSize="xs" color="#8B7C7D">
+                              <Text fontSize="xs" color="taupe.500">
                                 {item.city || ""}
                               </Text>
                             </Td>
@@ -1008,7 +1653,7 @@ export default function AdminConsolePage() {
                         {pendingVerifications.length === 0 && (
                           <Tr>
                             <Td colSpan={6}>
-                              <Text py={8} textAlign="center" color="#8B7C7D">
+                              <Text py={8} textAlign="center" color="taupe.500">
                                 No pending employment verifications.
                               </Text>
                             </Td>
@@ -1046,10 +1691,10 @@ export default function AdminConsolePage() {
                   <Heading size="sm">
                     {selectedVerification.detail.fullName}
                   </Heading>
-                  <Text fontSize="sm" color="#786B6D">
+                  <Text fontSize="sm" color="taupe.600">
                     {selectedVerification.detail.email}
                   </Text>
-                  <Text fontSize="sm" color="#786B6D">
+                  <Text fontSize="sm" color="taupe.600">
                     {formatLabel(
                       selectedVerification.detail.employmentSituation || "—",
                     )}
@@ -1091,7 +1736,7 @@ export default function AdminConsolePage() {
                       <Text fontWeight="700" fontSize="sm">
                         {label}
                       </Text>
-                      <Text fontSize="xs" color="#8B7C7D">
+                      <Text fontSize="xs" color="taupe.500">
                         {document?.originalFileName || "Not uploaded"}
                       </Text>
                     </Box>
@@ -1133,7 +1778,7 @@ export default function AdminConsolePage() {
                 <Text fontSize="sm">
                   HR Email: {selectedVerification.detail.hrContactEmail || "—"}
                 </Text>
-                <Text fontSize="xs" color="#8B7C7D">
+                <Text fontSize="xs" color="taupe.500">
                   Disclosure acknowledged:{" "}
                   {selectedVerification.detail.hrContactBdDisclosureAcknowledged
                     ? "Yes"
@@ -1141,7 +1786,9 @@ export default function AdminConsolePage() {
                 </Text>
               </VStack>
             ) : (
-              <Text color="#8B7C7D">Verification details are unavailable.</Text>
+              <Text color="taupe.500">
+                Verification details are unavailable.
+              </Text>
             )}
           </ModalBody>
           <ModalFooter gap={3}>
@@ -1237,7 +1884,7 @@ export default function AdminConsolePage() {
                           <GridItem>
                             <Text
                               fontSize="xs"
-                              color="#8B7C7D"
+                              color="taupe.500"
                               fontWeight="700"
                             >
                               Published At
@@ -1251,7 +1898,7 @@ export default function AdminConsolePage() {
                           <GridItem>
                             <Text
                               fontSize="xs"
-                              color="#8B7C7D"
+                              color="taupe.500"
                               fontWeight="700"
                             >
                               Unpublished At
@@ -1339,12 +1986,12 @@ export default function AdminConsolePage() {
                             <Heading size="sm" color="brand.500">
                               Resume
                             </Heading>
-                            <Text fontSize="sm" color="#786B6D" mt={1}>
+                            <Text fontSize="sm" color="taupe.600" mt={1}>
                               {profile.resume?.originalFileName ||
                                 "No resume uploaded"}
                             </Text>
                             {profile.resume?.uploadedAt && (
-                              <Text fontSize="xs" color="#8B7C7D">
+                              <Text fontSize="xs" color="taupe.500">
                                 Uploaded:{" "}
                                 {new Date(
                                   profile.resume.uploadedAt,
@@ -1380,7 +2027,7 @@ export default function AdminConsolePage() {
               </VStack>
             ) : (
               !profileError && (
-                <Text color="#8B7C7D">Candidate profile is unavailable.</Text>
+                <Text color="taupe.500">Candidate profile is unavailable.</Text>
               )
             )}
           </ModalBody>
@@ -1404,7 +2051,7 @@ export default function AdminConsolePage() {
           <ModalCloseButton />
 
           <ModalBody>
-            <Text fontSize="13px" color="#786B6D" mb={5}>
+            <Text fontSize="13px" color="taupe.600" mb={5}>
               {selectedCandidate?.fullName} will be moved to Draft. The
               candidate can correct the specified section and republish.
             </Text>
@@ -1438,7 +2085,7 @@ export default function AdminConsolePage() {
                   maxLength={1000}
                   rows={4}
                 />
-                <Text fontSize="11px" color="#8B7C7D" textAlign="right">
+                <Text fontSize="11px" color="taupe.500" textAlign="right">
                   {note.length}/1000
                 </Text>
               </FormControl>

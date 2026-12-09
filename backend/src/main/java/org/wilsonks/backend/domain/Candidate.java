@@ -42,6 +42,17 @@ public class Candidate implements Persistable<UUID> {
     @Column(name = "phone")
     private String phone;
 
+    @Column(name = "candidate_code", unique = true, length = 40)
+    private String candidateCode;
+
+    // Origin metadata used by the Admin Directory. Existing historical rows may remain null.
+    @Column(name = "candidate_source", length = 40)
+    private String candidateSource;
+
+    @Column(name = "referring_partner", length = 160)
+    private String referringPartner;
+
+
     @Column(name = "whatsapp_phone")
     private String whatsappPhone;
 
@@ -281,6 +292,17 @@ public class Candidate implements Persistable<UUID> {
     @Override
     public boolean isNew() {
         return newEntity;
+    }
+
+    @PrePersist
+    private void initializeDirectoryMetadata() {
+        if ((candidateCode == null || candidateCode.isBlank()) && userId != null) {
+            candidateCode = "SB-CAN-" + userId.toString()
+                    .replace("-", "").substring(0, 16).toUpperCase();
+        }
+        if (candidateSource == null || candidateSource.isBlank()) {
+            candidateSource = "SELF_REGISTRATION";
+        }
     }
 
     @PostPersist
