@@ -11,6 +11,7 @@ import org.wilsonks.backend.domain.enums.EmploymentSituation;
 import org.wilsonks.backend.domain.enums.Role;
 import org.wilsonks.backend.employer.domain.EmployerCompany;
 import org.wilsonks.backend.employer.domain.EmployerMembership;
+import org.wilsonks.backend.employer.domain.enums.EmployerLeadSource;
 import org.wilsonks.backend.employer.domain.enums.EmployerMembershipRole;
 import org.wilsonks.backend.employer.dto.EmployerRegistrationRequest;
 import org.wilsonks.backend.employer.dto.EmployerRegistrationResponse;
@@ -122,6 +123,11 @@ public class EmployerRegistrationService {
         company.setInviteCode(request.inviteCode() == null || request.inviteCode().isBlank() ? null : request.inviteCode().trim());
         company.setInvitedBy(null); // This can be set later if needed
         company.setAccountActive(true); // New employer accounts are active by default
+        company.setLeadSource(
+                request.inviteCode() != null && !request.inviteCode().isBlank()
+                        ? EmployerLeadSource.INVITATION
+                        : EmployerLeadSource.SELF_REGISTERED
+        );
 
         EmployerCompany savedCompany = employerCompanyRepository.save(company);
 

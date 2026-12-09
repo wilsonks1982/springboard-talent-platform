@@ -63,6 +63,10 @@ public class SecurityConfig {
                                 "/*.map"
                         ).permitAll()
 
+                        // Employer Directory — ADMIN only
+                        .requestMatchers("/api/v1/admin/employers/**")
+                        .hasRole("ADMIN")
+
                         // Admin candidate management — ADMIN only
                         .requestMatchers("/api/v1/admin/candidates/**")
                         .hasRole("ADMIN")

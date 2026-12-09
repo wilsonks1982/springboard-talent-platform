@@ -13,6 +13,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.wilsonks.backend.employer.domain.enums.EmployerCompanyIndustry;
 import org.wilsonks.backend.employer.domain.enums.EmployerCompanySize;
+import org.wilsonks.backend.employer.domain.enums.EmployerLeadSource;
 
 import java.util.UUID;
 
@@ -60,4 +61,9 @@ public class EmployerCompany {
 
     @Column(name = "account_active", nullable = false)
     private boolean accountActive = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lead_source", length = 30)
+    private EmployerLeadSource leadSource;
+
 }

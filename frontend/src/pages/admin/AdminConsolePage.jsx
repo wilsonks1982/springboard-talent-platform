@@ -43,6 +43,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
 import { adminCandidateApi } from "../../api/adminCandidateApi";
+import { adminEmployerApi } from "../../api/adminEmployerApi";
 import { clearAuth } from "../../store/authSlice";
 
 const formatLabel = (value) =>
@@ -150,6 +151,22 @@ export default function AdminConsolePage() {
     referringPartner: "",
     employmentVerificationStatus: "",
     profileVisibility: "",
+    registeredFrom: "",
+    registeredTo: "",
+  });
+
+  const [employerSearch, setEmployerSearch] = useState("");
+  const [employerRows, setEmployerRows] = useState([]);
+  const [employerLoading, setEmployerLoading] = useState(false);
+  const [employerError, setEmployerError] = useState("");
+  const [employerPage, setEmployerPage] = useState(0);
+  const [employerTotalPages, setEmployerTotalPages] = useState(0);
+  const [employerTotalElements, setEmployerTotalElements] = useState(0);
+  const EMPLOYER_PAGE_SIZE = 25;
+  const [employerFilters, setEmployerFilters] = useState({
+    engagementStatus: "",
+    engagementType: "",
+    leadSource: "",
     registeredFrom: "",
     registeredTo: "",
   });
@@ -319,6 +336,64 @@ export default function AdminConsolePage() {
     } finally {
       setDirectoryLoading(false);
     }
+  };
+
+  const loadEmployerDirectory = async (
+    requestedPage = employerPage,
+    overrides = {},
+  ) => {
+    try {
+      setEmployerLoading(true);
+      setEmployerError("");
+
+      const params = {
+        page: requestedPage,
+        size: EMPLOYER_PAGE_SIZE,
+      };
+      const activeSearch = overrides.search ?? employerSearch;
+      const activeFilters = overrides.filters ?? employerFilters;
+
+      if (activeSearch.trim()) params.q = activeSearch.trim();
+      if (activeFilters.engagementStatus) {
+        params.engagementStatus = activeFilters.engagementStatus;
+      }
+      if (activeFilters.engagementType) {
+        params.engagementType = activeFilters.engagementType;
+      }
+      if (activeFilters.leadSource) {
+        params.leadSource = activeFilters.leadSource;
+      }
+      if (activeFilters.registeredFrom) {
+        params.registeredFrom = activeFilters.registeredFrom;
+      }
+      if (activeFilters.registeredTo) {
+        params.registeredTo = activeFilters.registeredTo;
+      }
+
+      const response = await adminEmployerApi.getDirectory(params);
+      const pageData = response.data || {};
+      setEmployerRows(Array.isArray(pageData.content) ? pageData.content : []);
+      setEmployerPage(
+        Number.isInteger(pageData.number) ? pageData.number : requestedPage,
+      );
+      setEmployerTotalPages(
+        Number.isInteger(pageData.totalPages) ? pageData.totalPages : 0,
+      );
+      setEmployerTotalElements(
+        Number.isInteger(pageData.totalElements) ? pageData.totalElements : 0,
+      );
+    } catch (e) {
+      setEmployerRows([]);
+      setEmployerError(
+        e.response?.data?.message || "Unable to load the employer directory.",
+      );
+    } finally {
+      setEmployerLoading(false);
+    }
+  };
+
+  const updateEmployerFilter = (key, value) => {
+    setEmployerFilters((current) => ({ ...current, [key]: value }));
   };
 
   useEffect(() => {
@@ -977,7 +1052,10 @@ export default function AdminConsolePage() {
                     colorScheme={
                       directoryTab === "employers" ? "pink" : undefined
                     }
-                    onClick={() => setDirectoryTab("employers")}
+                    onClick={() => {
+                      setDirectoryTab("employers");
+                      loadEmployerDirectory(0);
+                    }}
                   >
                     Employers
                   </Button>
@@ -989,19 +1067,347 @@ export default function AdminConsolePage() {
                     border="1px solid"
                     borderColor="cream.400"
                     borderRadius="lg"
-                    p={8}
-                    textAlign="center"
+                    overflow="hidden"
                   >
-                    <Heading size="sm" color="brand.500">
-                      Employer Directory
-                    </Heading>
-                    <Text color="taupe.600" fontSize="sm" mt={2}>
-                      Employer search will be available when the employer
-                      directory API is implemented.
-                    </Text>
-                    <Badge mt={3} colorScheme="purple">
-                      Coming soon
-                    </Badge>
+                    <Box p={5} borderBottom="1px solid" borderColor="cream.300">
+                      <Flex
+                        justify="space-between"
+                        align={{ base: "stretch", md: "center" }}
+                        direction={{ base: "column", md: "row" }}
+                        gap={3}
+                      >
+                        <Box>
+                          <Heading size="sm" color="brand.500">
+                            Find Employers
+                          </Heading>
+                          <Text fontSize="xs" color="taupe.500" mt={1}>
+                            Search by company name or primary contact email.
+                          </Text>
+                        </Box>
+                        <HStack>
+                          <Input
+                            value={employerSearch}
+                            onChange={(e) => setEmployerSearch(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") loadEmployerDirectory(0);
+                            }}
+                            placeholder="Company name or contact email"
+                            maxW={{ base: "100%", md: "330px" }}
+                          />
+                          <Button
+                            variant="solid"
+                            colorScheme="pink"
+                            onClick={() => loadEmployerDirectory(0)}
+                            isLoading={employerLoading}
+                          >
+                            Search
+                          </Button>
+                          <Button
+                            variant="outlineGold"
+                            onClick={() => loadEmployerDirectory(employerPage)}
+                            isLoading={employerLoading}
+                          >
+                            Refresh
+                          </Button>
+                        </HStack>
+                      </Flex>
+
+                      <SimpleGrid
+                        columns={{ base: 1, sm: 2, lg: 3 }}
+                        spacing={3}
+                        mt={4}
+                      >
+                        <FormControl>
+                          <FormLabel fontSize="xs">Engagement status</FormLabel>
+                          <Select
+                            size="sm"
+                            placeholder="All statuses"
+                            value={employerFilters.engagementStatus}
+                            onChange={(e) =>
+                              updateEmployerFilter(
+                                "engagementStatus",
+                                e.target.value,
+                              )
+                            }
+                          >
+                            <option value="PENDING_VERIFICATION">
+                              Pending verification
+                            </option>
+                            <option value="ACTIVE">Active</option>
+                            <option value="SUSPENDED">Suspended</option>
+                          </Select>
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Engagement type</FormLabel>
+                          <Select
+                            size="sm"
+                            placeholder="All engagement types"
+                            value={employerFilters.engagementType}
+                            onChange={(e) =>
+                              updateEmployerFilter(
+                                "engagementType",
+                                e.target.value,
+                              )
+                            }
+                          >
+                            <option value="OUTPLACEMENT_SUPPORT">
+                              Outplacement support
+                            </option>
+                            <option value="HIRING_TALENT_SEARCH">
+                              Hiring talent search
+                            </option>
+                          </Select>
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Lead source</FormLabel>
+                          <Select
+                            size="sm"
+                            placeholder="All sources"
+                            value={employerFilters.leadSource}
+                            onChange={(e) =>
+                              updateEmployerFilter("leadSource", e.target.value)
+                            }
+                          >
+                            <option value="SELF_REGISTERED">
+                              Self registered
+                            </option>
+                            <option value="INVITATION">Invitation</option>
+                            <option value="PARTNER_REFERRAL">
+                              Partner referral
+                            </option>
+                            <option value="ADMIN_ADDED">Admin added</option>
+                            <option value="OTHER">Other</option>
+                          </Select>
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Registered from</FormLabel>
+                          <Input
+                            size="sm"
+                            type="date"
+                            value={employerFilters.registeredFrom}
+                            onChange={(e) =>
+                              updateEmployerFilter(
+                                "registeredFrom",
+                                e.target.value,
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <FormControl>
+                          <FormLabel fontSize="xs">Registered to</FormLabel>
+                          <Input
+                            size="sm"
+                            type="date"
+                            value={employerFilters.registeredTo}
+                            onChange={(e) =>
+                              updateEmployerFilter(
+                                "registeredTo",
+                                e.target.value,
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <Flex align="end">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              const emptyFilters = {
+                                engagementStatus: "",
+                                engagementType: "",
+                                leadSource: "",
+                                registeredFrom: "",
+                                registeredTo: "",
+                              };
+                              setEmployerSearch("");
+                              setEmployerFilters(emptyFilters);
+                              setEmployerPage(0);
+                              loadEmployerDirectory(0, {
+                                search: "",
+                                filters: emptyFilters,
+                              });
+                            }}
+                          >
+                            Clear filters
+                          </Button>
+                        </Flex>
+                      </SimpleGrid>
+                    </Box>
+
+                    {employerError && (
+                      <Alert status="error" mx={5} mt={4} width="auto">
+                        <AlertIcon />
+                        {employerError}
+                      </Alert>
+                    )}
+
+                    {employerLoading ? (
+                      <Flex justify="center" py={12}>
+                        <Spinner size="lg" color="accent.500" />
+                      </Flex>
+                    ) : (
+                      <Box overflowX="auto">
+                        <Table size="sm">
+                          <Thead bg="cream.100">
+                            <Tr>
+                              <Th>Company</Th>
+                              <Th>Primary Contact</Th>
+                              <Th>Engagements</Th>
+                              <Th>Account</Th>
+                              <Th>Registered</Th>
+                              <Th>Lead Source</Th>
+                            </Tr>
+                          </Thead>
+                          <Tbody>
+                            {employerRows.map((employer) => (
+                              <Tr key={employer.companyId}>
+                                <Td>
+                                  <Text fontWeight="700">
+                                    {employer.companyName || "—"}
+                                  </Text>
+                                  <Text fontSize="xs" color="taupe.500">
+                                    {employer.industry
+                                      ? formatLabel(employer.industry)
+                                      : ""}
+                                  </Text>
+                                </Td>
+                                <Td>
+                                  <Text fontWeight="600">
+                                    {employer.primaryContactName || "—"}
+                                  </Text>
+                                  <Text fontSize="xs" color="taupe.500">
+                                    {employer.primaryContactEmail || "—"}
+                                  </Text>
+                                  {employer.primaryContactPhone && (
+                                    <Text fontSize="xs" color="taupe.500">
+                                      {employer.primaryContactPhone}
+                                    </Text>
+                                  )}
+                                </Td>
+                                <Td>
+                                  {Array.isArray(employer.engagements) &&
+                                  employer.engagements.length ? (
+                                    <VStack align="start" spacing={1}>
+                                      {employer.engagements.map(
+                                        (engagement, index) => (
+                                          <HStack
+                                            key={`${engagement.engagementType}-${index}`}
+                                            spacing={2}
+                                          >
+                                            <Text fontSize="xs">
+                                              {formatLabel(
+                                                engagement.engagementType ||
+                                                  "—",
+                                              )}
+                                            </Text>
+                                            <Badge
+                                              colorScheme={
+                                                engagement.engagementStatus ===
+                                                "ACTIVE"
+                                                  ? "green"
+                                                  : engagement.engagementStatus ===
+                                                      "PENDING_VERIFICATION"
+                                                    ? "orange"
+                                                    : "red"
+                                              }
+                                            >
+                                              {formatLabel(
+                                                engagement.engagementStatus ||
+                                                  "—",
+                                              )}
+                                            </Badge>
+                                          </HStack>
+                                        ),
+                                      )}
+                                    </VStack>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </Td>
+                                <Td>
+                                  <Badge
+                                    colorScheme={
+                                      employer.accountActive ? "green" : "gray"
+                                    }
+                                  >
+                                    {employer.accountActive
+                                      ? "Active"
+                                      : "Inactive"}
+                                  </Badge>
+                                </Td>
+                                <Td>
+                                  {employer.registeredAt
+                                    ? new Date(
+                                        employer.registeredAt,
+                                      ).toLocaleDateString()
+                                    : "—"}
+                                </Td>
+                                <Td>
+                                  {employer.leadSource
+                                    ? formatLabel(employer.leadSource)
+                                    : "—"}
+                                </Td>
+                              </Tr>
+                            ))}
+                            {employerRows.length === 0 && (
+                              <Tr>
+                                <Td colSpan={6}>
+                                  <Text
+                                    textAlign="center"
+                                    color="taupe.500"
+                                    py={8}
+                                  >
+                                    No matching employers found.
+                                  </Text>
+                                </Td>
+                              </Tr>
+                            )}
+                          </Tbody>
+                        </Table>
+                      </Box>
+                    )}
+
+                    <Flex
+                      justify="space-between"
+                      align={{ base: "stretch", md: "center" }}
+                      direction={{ base: "column", md: "row" }}
+                      gap={3}
+                      p={4}
+                      borderTop="1px solid"
+                      borderColor="cream.300"
+                    >
+                      <Text fontSize="xs" color="taupe.500">
+                        {employerTotalElements} employer(s) · Page{" "}
+                        {employerTotalPages ? employerPage + 1 : 0} of{" "}
+                        {employerTotalPages}
+                      </Text>
+                      <HStack spacing={2}>
+                        <Button
+                          size="sm"
+                          variant="outlineGold"
+                          isDisabled={employerPage <= 0 || employerLoading}
+                          onClick={() =>
+                            loadEmployerDirectory(employerPage - 1)
+                          }
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outlineGold"
+                          isDisabled={
+                            employerTotalPages === 0 ||
+                            employerPage + 1 >= employerTotalPages ||
+                            employerLoading
+                          }
+                          onClick={() =>
+                            loadEmployerDirectory(employerPage + 1)
+                          }
+                        >
+                          Next
+                        </Button>
+                      </HStack>
+                    </Flex>
                   </Box>
                 ) : (
                   <Box
