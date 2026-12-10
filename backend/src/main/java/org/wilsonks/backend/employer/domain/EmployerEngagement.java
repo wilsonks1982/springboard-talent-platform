@@ -1,22 +1,15 @@
 package org.wilsonks.backend.employer.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.wilsonks.backend.domain.User;
 import org.wilsonks.backend.employer.domain.enums.EmployerEngagementStatus;
 import org.wilsonks.backend.employer.domain.enums.EmployerEngagementType;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -56,4 +49,51 @@ public class EmployerEngagement {
     @Enumerated(EnumType.STRING)
     @Column(name = "engagement_status", nullable = false)
     private EmployerEngagementStatus engagementStatus = EmployerEngagementStatus.PENDING_VERIFICATION;
+
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    // Approval audit
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "approved_by_user_id")
+    private User approvedBy;
+
+    @Column(name = "internal_note", length = 2000)
+    private String internalNote;
+
+    // Hiring free-trial period
+    @Column(name = "trial_start_date")
+    private LocalDate trialStartDate;
+
+    @Column(name = "trial_end_date")
+    private LocalDate trialEndDate;
+
+    // Suspension audit
+    @Column(name = "suspended_at")
+    private LocalDateTime suspendedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "suspended_by_user_id")
+    private User suspendedBy;
+
+    @Column(name = "suspension_reason", length = 1000)
+    private String suspensionReason;
+
+    // Reinstatement audit
+    @Column(name = "reinstated_at")
+    private LocalDateTime reinstatedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reinstated_by_user_id")
+    private User reinstatedBy;
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
 }

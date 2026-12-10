@@ -5,6 +5,7 @@ import {
   Badge,
   Box,
   Button,
+  ButtonGroup,
   Container,
   Flex,
   FormControl,
@@ -171,6 +172,42 @@ export default function AdminConsolePage() {
     registeredTo: "",
   });
 
+  // Employer verification queue is loaded from the backend.
+  const [employerVerificationRows, setEmployerVerificationRows] = useState([]);
+  const [employerVerificationLoading, setEmployerVerificationLoading] =
+    useState(false);
+  const [employerVerificationError, setEmployerVerificationError] =
+    useState("");
+  const [employerVerificationCount, setEmployerVerificationCount] = useState(0);
+  const [employerActiveCount, setEmployerActiveCount] = useState(0);
+  const [employerSuspendedCount, setEmployerSuspendedCount] = useState(0);
+  const [employerVerificationView, setEmployerVerificationView] =
+    useState("PENDING");
+  const [employerVerificationSearch, setEmployerVerificationSearch] =
+    useState("");
+  const [selectedEmployerVerification, setSelectedEmployerVerification] =
+    useState(null);
+  const [employerVerificationDetails, setEmployerVerificationDetails] =
+    useState(null);
+  const [
+    employerVerificationDetailsLoading,
+    setEmployerVerificationDetailsLoading,
+  ] = useState(false);
+  const [
+    employerVerificationDetailsError,
+    setEmployerVerificationDetailsError,
+  ] = useState("");
+  const [
+    employerVerificationActionLoading,
+    setEmployerVerificationActionLoading,
+  ] = useState(false);
+  const [employerVerificationActionError, setEmployerVerificationActionError] =
+    useState("");
+  const [employerVerificationNotice, setEmployerVerificationNotice] =
+    useState("");
+  const [employerApprovalNote, setEmployerApprovalNote] = useState("");
+  const [employerTrialEndDate, setEmployerTrialEndDate] = useState("");
+  const [employerSuspensionReason, setEmployerSuspensionReason] = useState("");
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [note, setNote] = useState("");
   const [section, setSection] = useState("");
@@ -396,9 +433,236 @@ export default function AdminConsolePage() {
     setEmployerFilters((current) => ({ ...current, [key]: value }));
   };
 
+  const refreshEmployerVerificationCounts = async () => {
+    const [pending, active, suspended] = await Promise.allSettled([
+      adminEmployerApi.getPendingVerificationCount(),
+      adminEmployerApi.getActiveEngagementCount(),
+      adminEmployerApi.getSuspendedEngagementCount(),
+    ]);
+    if (pending.status === "fulfilled")
+      setEmployerVerificationCount(Number(pending.value.data) || 0);
+    if (active.status === "fulfilled")
+      setEmployerActiveCount(Number(active.value.data) || 0);
+    if (suspended.status === "fulfilled")
+      setEmployerSuspendedCount(Number(suspended.value.data) || 0);
+  };
+
+  const loadEmployerVerificationView = async (
+    view = employerVerificationView,
+  ) => {
+    const listMethods = {
+      PENDING: adminEmployerApi.getPendingVerifications,
+      ACTIVE: adminEmployerApi.getActiveEngagements,
+      SUSPENDED: adminEmployerApi.getSuspendedEngagements,
+    };
+    const countMethods = {
+      PENDING: adminEmployerApi.getPendingVerificationCount,
+      ACTIVE: adminEmployerApi.getActiveEngagementCount,
+      SUSPENDED: adminEmployerApi.getSuspendedEngagementCount,
+    };
+
+    try {
+      setEmployerVerificationLoading(true);
+      setEmployerVerificationError("");
+      const [queueResult, countResult] = await Promise.all([
+        listMethods[view](),
+        countMethods[view](),
+      ]);
+      const rows = Array.isArray(queueResult.data) ? queueResult.data : [];
+      setEmployerVerificationRows(rows);
+      const count = Number(countResult.data);
+      const safeCount = Number.isFinite(count) ? count : rows.length;
+
+      if (view === "PENDING") setEmployerVerificationCount(safeCount);
+      if (view === "ACTIVE") setEmployerActiveCount(safeCount);
+      if (view === "SUSPENDED") setEmployerSuspendedCount(safeCount);
+    } catch (e) {
+      setEmployerVerificationRows([]);
+      setEmployerVerificationError(
+        e.response?.data?.message ||
+          `Unable to load ${view.toLowerCase()} employer engagements.`,
+      );
+    } finally {
+      setEmployerVerificationLoading(false);
+    }
+  };
+
+  const loadEmployerPendingVerifications = () =>
+    loadEmployerVerificationView("PENDING");
+
+  const changeEmployerVerificationView = (view) => {
+    setEmployerVerificationView(view);
+    setEmployerVerificationSearch("");
+    loadEmployerVerificationView(view);
+  };
+
+  const openEmployerVerification = async (engagement) => {
+    setSelectedEmployerVerification(engagement);
+    setEmployerVerificationDetails(null);
+    setEmployerVerificationDetailsError("");
+    setEmployerVerificationActionError("");
+    setEmployerApprovalNote("");
+
+    const defaultTrialEnd = new Date();
+    defaultTrialEnd.setMonth(defaultTrialEnd.getMonth() + 3);
+    const localTrialDate = [
+      defaultTrialEnd.getFullYear(),
+      String(defaultTrialEnd.getMonth() + 1).padStart(2, "0"),
+      String(defaultTrialEnd.getDate()).padStart(2, "0"),
+    ].join("-");
+    setEmployerTrialEndDate(
+      engagement.engagementType === "HIRING_TALENT_SEARCH"
+        ? localTrialDate
+        : "",
+    );
+
+    try {
+      setEmployerVerificationDetailsLoading(true);
+      const response = await adminEmployerApi.getVerificationDetails(
+        engagement.engagementId,
+      );
+      setEmployerVerificationDetails(response.data || null);
+    } catch (e) {
+      setEmployerVerificationDetailsError(
+        e.response?.data?.message ||
+          "Unable to load employer engagement details.",
+      );
+    } finally {
+      setEmployerVerificationDetailsLoading(false);
+    }
+  };
+
+  const closeEmployerVerification = () => {
+    if (employerVerificationActionLoading) return;
+    setSelectedEmployerVerification(null);
+    setEmployerVerificationDetails(null);
+    setEmployerVerificationDetailsError("");
+    setEmployerVerificationDetailsLoading(false);
+    setEmployerVerificationActionError("");
+    setEmployerApprovalNote("");
+    setEmployerTrialEndDate("");
+    setEmployerSuspensionReason("");
+  };
+
+  const handleApproveEmployerEngagement = async () => {
+    const engagementId = selectedEmployerVerification?.engagementId;
+    if (
+      !engagementId ||
+      employerVerificationDetails?.engagementStatus !== "PENDING_VERIFICATION"
+    ) {
+      return;
+    }
+
+    try {
+      setEmployerVerificationActionLoading(true);
+      setEmployerVerificationActionError("");
+
+      await adminEmployerApi.approveVerification(engagementId, {
+        internalNote: employerApprovalNote.trim() || null,
+        trialEndDate: employerTrialEndDate || null,
+      });
+
+      setEmployerVerificationNotice(
+        `Employer engagement for ${employerVerificationDetails.companyName || "the selected company"} was approved.`,
+      );
+      setSelectedEmployerVerification(null);
+      setEmployerVerificationDetails(null);
+      setEmployerVerificationDetailsError("");
+      setEmployerVerificationActionError("");
+      setEmployerApprovalNote("");
+      setEmployerTrialEndDate("");
+      await Promise.all([
+        loadEmployerPendingVerifications(),
+        refreshEmployerVerificationCounts(),
+      ]);
+    } catch (e) {
+      setEmployerVerificationActionError(
+        e.response?.data?.message || "Unable to approve employer engagement.",
+      );
+    } finally {
+      setEmployerVerificationActionLoading(false);
+    }
+  };
+
+  const handleSuspendEmployerEngagement = async () => {
+    const engagementId = selectedEmployerVerification?.engagementId;
+    const reason = employerSuspensionReason.trim();
+    if (
+      !engagementId ||
+      !reason ||
+      employerVerificationDetails?.engagementStatus !== "ACTIVE"
+    )
+      return;
+
+    try {
+      setEmployerVerificationActionLoading(true);
+      setEmployerVerificationActionError("");
+      await adminEmployerApi.suspendEngagement(engagementId, { reason });
+      setEmployerVerificationNotice(
+        `Employer engagement for ${employerVerificationDetails.companyName || "the selected company"} was suspended.`,
+      );
+      setSelectedEmployerVerification(null);
+      setEmployerVerificationDetails(null);
+      setEmployerSuspensionReason("");
+      await Promise.all([
+        loadEmployerVerificationView(employerVerificationView),
+        refreshEmployerVerificationCounts(),
+      ]);
+    } catch (e) {
+      setEmployerVerificationActionError(
+        e.response?.data?.message || "Unable to suspend employer engagement.",
+      );
+    } finally {
+      setEmployerVerificationActionLoading(false);
+    }
+  };
+
+  const handleReinstateEmployerEngagement = async () => {
+    const engagementId = selectedEmployerVerification?.engagementId;
+    if (
+      !engagementId ||
+      employerVerificationDetails?.engagementStatus !== "SUSPENDED"
+    )
+      return;
+
+    try {
+      setEmployerVerificationActionLoading(true);
+      setEmployerVerificationActionError("");
+      await adminEmployerApi.reinstateEngagement(engagementId);
+      setEmployerVerificationNotice(
+        `Employer engagement for ${employerVerificationDetails.companyName || "the selected company"} was reinstated.`,
+      );
+      setSelectedEmployerVerification(null);
+      setEmployerVerificationDetails(null);
+      await Promise.all([
+        loadEmployerVerificationView(employerVerificationView),
+        refreshEmployerVerificationCounts(),
+      ]);
+    } catch (e) {
+      setEmployerVerificationActionError(
+        e.response?.data?.message || "Unable to reinstate employer engagement.",
+      );
+    } finally {
+      setEmployerVerificationActionLoading(false);
+    }
+  };
+
+  const filteredEmployerVerificationRows = useMemo(() => {
+    const query = employerVerificationSearch.trim().toLowerCase();
+    if (!query) return employerVerificationRows;
+
+    return employerVerificationRows.filter((row) =>
+      `${row.companyName || ""} ${row.primaryContactName || ""} ${row.primaryContactEmail || ""}`
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [employerVerificationRows, employerVerificationSearch]);
+
   useEffect(() => {
     loadCandidates();
     loadPendingVerifications();
+    loadEmployerPendingVerifications();
+    refreshEmployerVerificationCounts();
   }, []);
 
   const filteredCandidates = useMemo(() => {
@@ -843,11 +1107,34 @@ export default function AdminConsolePage() {
 
                       <Divider borderColor="#765064" my={3} />
                       <Text {...sectionHeading}>REVIEWS &amp; OPERATIONS</Text>
-                      <Button {...soonButton}>
+                      <Button
+                        {...navButton}
+                        bg={
+                          activeSection === "employer-verification"
+                            ? "#7A2144"
+                            : "transparent"
+                        }
+                        _hover={{
+                          bg:
+                            activeSection === "employer-verification"
+                              ? "#7A2144"
+                              : "#542039",
+                        }}
+                        onClick={() => {
+                          setActiveSection("employer-verification");
+                          loadEmployerPendingVerifications();
+                        }}
+                      >
                         <Text as="span" w="22px" color="#E8BD70">
                           ▣
                         </Text>
-                        Employer Verification{soonBadge}
+                        Employer Verification
+                        <Spacer />
+                        {employerVerificationCount > 0 && (
+                          <Badge colorScheme="orange">
+                            {employerVerificationCount}
+                          </Badge>
+                        )}
                       </Button>
                       <Button {...soonButton}>
                         <Text as="span" w="22px" color="#E8BD70">
@@ -2071,9 +2358,596 @@ export default function AdminConsolePage() {
                 </Box>
               </VStack>
             )}
+
+            {activeSection === "employer-verification" && (
+              <VStack align="stretch" spacing={5}>
+                <Box>
+                  <Flex
+                    justify="space-between"
+                    align={{ base: "stretch", md: "center" }}
+                    direction={{ base: "column", md: "row" }}
+                    gap={3}
+                  >
+                    <Box>
+                      <Heading size="md" color="brand.500">
+                        Employer Verification
+                      </Heading>
+                      <Text mt={2} fontSize="sm" color="taupe.600">
+                        Review pending employer engagements. Each engagement is
+                        reviewed separately.
+                      </Text>
+                    </Box>
+                    <Button
+                      size="sm"
+                      variant="outlineGold"
+                      onClick={() => loadEmployerVerificationView()}
+                      isLoading={employerVerificationLoading}
+                    >
+                      Refresh view
+                    </Button>
+                  </Flex>
+                </Box>
+
+                {employerVerificationError && (
+                  <Alert status="error" borderRadius="md">
+                    <AlertIcon />
+                    {employerVerificationError}
+                  </Alert>
+                )}
+                {employerVerificationNotice && (
+                  <Alert status="success" borderRadius="md">
+                    <AlertIcon />
+                    {employerVerificationNotice}
+                  </Alert>
+                )}
+
+                <ButtonGroup spacing={3} flexWrap="wrap">
+                  <Button
+                    onClick={() => changeEmployerVerificationView("PENDING")}
+                    colorScheme="orange"
+                    variant={
+                      employerVerificationView === "PENDING"
+                        ? "solid"
+                        : "outline"
+                    }
+                  >
+                    Pending ({employerVerificationCount})
+                  </Button>
+                  <Button
+                    onClick={() => changeEmployerVerificationView("ACTIVE")}
+                    colorScheme="green"
+                    variant={
+                      employerVerificationView === "ACTIVE"
+                        ? "solid"
+                        : "outline"
+                    }
+                  >
+                    Active ({employerActiveCount})
+                  </Button>
+                  <Button
+                    onClick={() => changeEmployerVerificationView("SUSPENDED")}
+                    colorScheme="red"
+                    variant={
+                      employerVerificationView === "SUSPENDED"
+                        ? "solid"
+                        : "outline"
+                    }
+                  >
+                    Suspended ({employerSuspendedCount})
+                  </Button>
+                </ButtonGroup>
+
+                <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
+                  <Stat
+                    bg="white"
+                    p={5}
+                    border="1px solid"
+                    borderColor="cream.400"
+                    borderRadius="lg"
+                  >
+                    <StatLabel color="taupe.500">
+                      {employerVerificationView === "PENDING"
+                        ? "Pending verification"
+                        : employerVerificationView === "ACTIVE"
+                          ? "Active engagements"
+                          : "Suspended engagements"}
+                    </StatLabel>
+                    <StatNumber
+                      color={
+                        employerVerificationView === "PENDING"
+                          ? "orange.600"
+                          : employerVerificationView === "ACTIVE"
+                            ? "green.600"
+                            : "red.600"
+                      }
+                    >
+                      {employerVerificationLoading
+                        ? "—"
+                        : employerVerificationView === "PENDING"
+                          ? employerVerificationCount
+                          : employerVerificationView === "ACTIVE"
+                            ? employerActiveCount
+                            : employerSuspendedCount}
+                    </StatNumber>
+                  </Stat>
+                </SimpleGrid>
+
+                <Box
+                  bg="white"
+                  border="1px solid"
+                  borderColor="cream.400"
+                  borderRadius="lg"
+                  overflow="hidden"
+                >
+                  <Flex
+                    p={5}
+                    justify="space-between"
+                    align={{ base: "stretch", md: "center" }}
+                    direction={{ base: "column", md: "row" }}
+                    gap={3}
+                  >
+                    <Box>
+                      <Heading size="sm" color="brand.500">
+                        {employerVerificationView === "PENDING"
+                          ? "Pending engagements"
+                          : employerVerificationView === "ACTIVE"
+                            ? "Active engagements"
+                            : "Suspended engagements"}
+                      </Heading>
+                      <Text fontSize="xs" color="taupe.500" mt={1}>
+                        {employerVerificationView === "PENDING"
+                          ? "Oldest dated requests appear first. Historical records without a submission timestamp are marked unavailable."
+                          : "Engagements are ordered by their original submission date. Historical records without a timestamp are marked unavailable."}
+                      </Text>
+                    </Box>
+                    <Input
+                      value={employerVerificationSearch}
+                      onChange={(e) =>
+                        setEmployerVerificationSearch(e.target.value)
+                      }
+                      placeholder="Company or contact"
+                      maxW={{ base: "100%", md: "280px" }}
+                    />
+                  </Flex>
+
+                  <Box overflowX="auto">
+                    <Table size="sm">
+                      <Thead bg="cream.100">
+                        <Tr>
+                          <Th>Company</Th>
+                          <Th>Primary contact</Th>
+                          <Th>Engagement</Th>
+                          <Th>Submitted</Th>
+                          <Th>Waiting</Th>
+                          <Th>Status</Th>
+                          <Th textAlign="right">Action</Th>
+                        </Tr>
+                      </Thead>
+                      <Tbody>
+                        {employerVerificationLoading ? (
+                          <Tr>
+                            <Td colSpan={7}>
+                              <Flex justify="center" py={8}>
+                                <Spinner size="lg" color="accent.500" />
+                              </Flex>
+                            </Td>
+                          </Tr>
+                        ) : (
+                          filteredEmployerVerificationRows.map((row) => (
+                            <Tr key={row.engagementId}>
+                              <Td>
+                                <Text fontWeight="700">
+                                  {row.companyName || "—"}
+                                </Text>
+                              </Td>
+                              <Td>
+                                <Text fontWeight="600">
+                                  {row.primaryContactName || "—"}
+                                </Text>
+                                <Text fontSize="xs" color="taupe.500">
+                                  {row.primaryContactEmail || "—"}
+                                </Text>
+                                {row.primaryContactPhone && (
+                                  <Text fontSize="xs" color="taupe.500">
+                                    {row.primaryContactPhone}
+                                  </Text>
+                                )}
+                              </Td>
+                              <Td>{formatLabel(row.engagementType || "—")}</Td>
+                              <Td>
+                                {row.submittedAt
+                                  ? new Date(row.submittedAt).toLocaleString()
+                                  : "Date unavailable"}
+                              </Td>
+                              <Td>
+                                {row.daysWaiting === null ||
+                                row.daysWaiting === undefined ? (
+                                  <Text fontSize="xs" color="taupe.500">
+                                    Unavailable
+                                  </Text>
+                                ) : (
+                                  <Badge
+                                    colorScheme={
+                                      row.daysWaiting >= 3 ? "orange" : "gray"
+                                    }
+                                  >
+                                    {row.daysWaiting} day(s)
+                                  </Badge>
+                                )}
+                              </Td>
+                              <Td>
+                                <Badge
+                                  colorScheme={
+                                    row.engagementStatus === "ACTIVE"
+                                      ? "green"
+                                      : row.engagementStatus === "SUSPENDED"
+                                        ? "red"
+                                        : "orange"
+                                  }
+                                >
+                                  {formatLabel(
+                                    row.engagementStatus ||
+                                      "PENDING_VERIFICATION",
+                                  )}
+                                </Badge>
+                              </Td>
+                              <Td textAlign="right">
+                                <Button
+                                  size="xs"
+                                  variant="outlineGold"
+                                  onClick={() => openEmployerVerification(row)}
+                                >
+                                  {employerVerificationView === "PENDING"
+                                    ? "Review"
+                                    : "View"}
+                                </Button>
+                              </Td>
+                            </Tr>
+                          ))
+                        )}
+                        {!employerVerificationLoading &&
+                          filteredEmployerVerificationRows.length === 0 && (
+                            <Tr>
+                              <Td colSpan={7}>
+                                <Text
+                                  py={8}
+                                  textAlign="center"
+                                  color="taupe.500"
+                                >
+                                  {employerVerificationSearch.trim()
+                                    ? `No ${employerVerificationView.toLowerCase()} engagements match your search.`
+                                    : `No ${employerVerificationView.toLowerCase()} employer engagements.`}
+                                </Text>
+                              </Td>
+                            </Tr>
+                          )}
+                      </Tbody>
+                    </Table>
+                  </Box>
+
+                  <Flex
+                    p={4}
+                    borderTop="1px solid"
+                    borderColor="cream.300"
+                    justify="space-between"
+                    align="center"
+                  >
+                    <Text fontSize="xs" color="taupe.500">
+                      {filteredEmployerVerificationRows.length}{" "}
+                      {employerVerificationView.toLowerCase()}
+                      engagement(s) shown
+                    </Text>
+                    <Button
+                      size="sm"
+                      variant="outlineGold"
+                      onClick={() => setEmployerVerificationSearch("")}
+                    >
+                      Clear search
+                    </Button>
+                  </Flex>
+                </Box>
+              </VStack>
+            )}
           </Box>
         </Flex>
       </Container>
+
+      {/* Employer verification details are loaded on demand for the selected engagement. */}
+      <Modal
+        isOpen={Boolean(selectedEmployerVerification)}
+        onClose={closeEmployerVerification}
+        size="2xl"
+        scrollBehavior="inside"
+      >
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>
+            Employer Engagement Review
+            {selectedEmployerVerification
+              ? ` — ${selectedEmployerVerification.companyName || "Employer"}`
+              : ""}
+          </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {employerVerificationDetailsLoading ? (
+              <Flex justify="center" align="center" py={12}>
+                <Spinner size="lg" color="accent.500" />
+                <Text ml={3} color="taupe.600">
+                  Loading engagement details…
+                </Text>
+              </Flex>
+            ) : employerVerificationDetailsError ? (
+              <Alert status="error" borderRadius="md">
+                <AlertIcon />
+                {employerVerificationDetailsError}
+              </Alert>
+            ) : employerVerificationDetails ? (
+              <VStack align="stretch" spacing={5}>
+                <Box>
+                  <Heading size="sm" color="brand.500" mb={3}>
+                    Company and primary contact
+                  </Heading>
+                  <Grid
+                    templateColumns={{ base: "1fr", md: "1fr 1fr" }}
+                    gap={4}
+                  >
+                    {[
+                      ["Company name", employerVerificationDetails.companyName],
+                      [
+                        "Industry",
+                        formatLabel(
+                          employerVerificationDetails.industry || "—",
+                        ),
+                      ],
+                      [
+                        "Company size",
+                        formatLabel(
+                          employerVerificationDetails.companySize || "—",
+                        ),
+                      ],
+                      ["Website", employerVerificationDetails.website],
+                      [
+                        "Primary contact",
+                        employerVerificationDetails.primaryContactName,
+                      ],
+                      [
+                        "Contact email",
+                        employerVerificationDetails.primaryContactEmail,
+                      ],
+                      [
+                        "Contact phone",
+                        employerVerificationDetails.primaryContactPhone,
+                      ],
+                      ["Company ID", employerVerificationDetails.companyId],
+                    ].map(([label, value]) => (
+                      <GridItem key={label}>
+                        <Text fontSize="xs" color="taupe.500" fontWeight="700">
+                          {label}
+                        </Text>
+                        <Text fontSize="sm" mt={1} wordBreak="break-word">
+                          {value || "—"}
+                        </Text>
+                      </GridItem>
+                    ))}
+                  </Grid>
+                </Box>
+
+                <Divider borderColor="cream.400" />
+
+                <Box>
+                  <Heading size="sm" color="brand.500" mb={3}>
+                    Engagement information
+                  </Heading>
+                  <Grid
+                    templateColumns={{ base: "1fr", md: "1fr 1fr" }}
+                    gap={4}
+                  >
+                    {[
+                      [
+                        "Engagement ID",
+                        employerVerificationDetails.engagementId,
+                      ],
+                      [
+                        "Engagement type",
+                        formatLabel(
+                          employerVerificationDetails.engagementType || "—",
+                        ),
+                      ],
+                      [
+                        "Status",
+                        formatLabel(
+                          employerVerificationDetails.engagementStatus || "—",
+                        ),
+                      ],
+                      [
+                        "Submitted",
+                        employerVerificationDetails.submittedAt
+                          ? new Date(
+                              employerVerificationDetails.submittedAt,
+                            ).toLocaleString()
+                          : "Date unavailable",
+                      ],
+                      [
+                        "Fee-tier agreement accepted",
+                        employerVerificationDetails.feeTierAgreementAccepted,
+                      ],
+                      [
+                        "Agreement accepted at",
+                        employerVerificationDetails.feeTierAgreementAcceptedAt
+                          ? new Date(
+                              employerVerificationDetails.feeTierAgreementAcceptedAt,
+                            ).toLocaleString()
+                          : "—",
+                      ],
+                      [
+                        "First placement used",
+                        employerVerificationDetails.firstPlacementUsed,
+                      ],
+                    ].map(([label, value]) => (
+                      <GridItem key={label}>
+                        <Text fontSize="xs" color="taupe.500" fontWeight="700">
+                          {label}
+                        </Text>
+                        <Text fontSize="sm" mt={1} wordBreak="break-word">
+                          {typeof value === "boolean"
+                            ? value
+                              ? "Yes"
+                              : "No"
+                            : value || "—"}
+                        </Text>
+                      </GridItem>
+                    ))}
+                  </Grid>
+                  <Text fontSize="xs" color="taupe.500" mt={3} fontWeight="700">
+                    Engagement context
+                  </Text>
+                  <Text fontSize="sm" mt={1} whiteSpace="pre-wrap">
+                    {employerVerificationDetails.context ||
+                      "No context provided."}
+                  </Text>
+                </Box>
+
+                {employerVerificationDetails.engagementStatus ===
+                  "PENDING_VERIFICATION" && (
+                  <>
+                    <Divider borderColor="cream.400" />
+                    <Box>
+                      <Heading size="sm" color="brand.500" mb={3}>
+                        Approval decision
+                      </Heading>
+                      <VStack align="stretch" spacing={3}>
+                        <FormControl>
+                          <FormLabel fontSize="sm">
+                            Internal note (optional)
+                          </FormLabel>
+                          <Textarea
+                            value={employerApprovalNote}
+                            onChange={(e) =>
+                              setEmployerApprovalNote(e.target.value)
+                            }
+                            maxLength={2000}
+                            rows={3}
+                            placeholder="Add an internal verification note for the admin record."
+                          />
+                          <Text fontSize="xs" color="taupe.500" mt={1}>
+                            Maximum 2,000 characters.
+                          </Text>
+                        </FormControl>
+                        {employerVerificationDetails.engagementType ===
+                          "HIRING_TALENT_SEARCH" && (
+                          <FormControl>
+                            <FormLabel fontSize="sm">
+                              Hiring free-trial end date (optional)
+                            </FormLabel>
+                            <Input
+                              type="date"
+                              value={employerTrialEndDate}
+                              onChange={(e) =>
+                                setEmployerTrialEndDate(e.target.value)
+                              }
+                            />
+                            <Text fontSize="xs" color="taupe.500" mt={1}>
+                              Defaults to three months from today. Change it if
+                              a different trial end date was agreed.
+                            </Text>
+                          </FormControl>
+                        )}
+                      </VStack>
+                    </Box>
+                  </>
+                )}
+
+                {employerVerificationDetails.engagementStatus === "ACTIVE" && (
+                  <>
+                    <Divider borderColor="cream.400" />
+                    <Box>
+                      <Heading size="sm" color="red.600" mb={3}>
+                        Suspend engagement
+                      </Heading>
+                      <FormControl isRequired>
+                        <FormLabel fontSize="sm">Suspension reason</FormLabel>
+                        <Textarea
+                          value={employerSuspensionReason}
+                          onChange={(e) =>
+                            setEmployerSuspensionReason(e.target.value)
+                          }
+                          maxLength={1000}
+                          rows={3}
+                          placeholder="Explain why this engagement should be suspended."
+                        />
+                        <Text fontSize="xs" color="taupe.500" mt={1}>
+                          Required. Maximum 1,000 characters.
+                        </Text>
+                      </FormControl>
+                    </Box>
+                  </>
+                )}
+
+                {employerVerificationActionError && (
+                  <Alert status="error" borderRadius="md">
+                    <AlertIcon />
+                    {employerVerificationActionError}
+                  </Alert>
+                )}
+              </VStack>
+            ) : (
+              <Text color="taupe.600">
+                No engagement details are available.
+              </Text>
+            )}
+          </ModalBody>
+          <ModalFooter gap={3}>
+            <Button
+              variant="outlineGold"
+              onClick={closeEmployerVerification}
+              isDisabled={employerVerificationActionLoading}
+            >
+              Close
+            </Button>
+            {employerVerificationDetails?.engagementStatus ===
+              "PENDING_VERIFICATION" && (
+              <Button
+                colorScheme="green"
+                onClick={handleApproveEmployerEngagement}
+                isLoading={employerVerificationActionLoading}
+                isDisabled={
+                  employerVerificationDetailsLoading ||
+                  Boolean(employerVerificationDetailsError)
+                }
+              >
+                Approve engagement
+              </Button>
+            )}
+            {employerVerificationDetails?.engagementStatus === "ACTIVE" && (
+              <Button
+                colorScheme="red"
+                onClick={handleSuspendEmployerEngagement}
+                isLoading={employerVerificationActionLoading}
+                isDisabled={
+                  employerVerificationDetailsLoading ||
+                  Boolean(employerVerificationDetailsError) ||
+                  !employerSuspensionReason.trim()
+                }
+              >
+                Suspend engagement
+              </Button>
+            )}
+            {employerVerificationDetails?.engagementStatus === "SUSPENDED" && (
+              <Button
+                colorScheme="green"
+                onClick={handleReinstateEmployerEngagement}
+                isLoading={employerVerificationActionLoading}
+                isDisabled={
+                  employerVerificationDetailsLoading ||
+                  Boolean(employerVerificationDetailsError)
+                }
+              >
+                Reinstate engagement
+              </Button>
+            )}
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
       {/* Employment verification review */}
       <Modal
