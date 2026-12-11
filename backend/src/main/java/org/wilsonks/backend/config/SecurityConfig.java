@@ -63,6 +63,9 @@ public class SecurityConfig {
                                 "/*.map"
                         ).permitAll()
 
+                        // Talent Search is restricted to Springboard administrators.
+                        .requestMatchers("/api/v1/admin/talent-search/**").hasRole("ADMIN")
+
                         // Employer Directory — ADMIN only
                         .requestMatchers("/api/v1/admin/employers/**")
                         .hasRole("ADMIN")

@@ -53,6 +53,39 @@ const formatLabel = (value) =>
     .replace(/_/g, " ")
     .replace(/^./, (char) => char.toUpperCase());
 
+const escapeRegExp = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const highlightMatchedTerms = (value, terms = []) => {
+  const textValue = String(value ?? "");
+  const safeTerms = [...new Set((terms || []).filter(Boolean).map(String))];
+  if (!textValue || safeTerms.length === 0) return textValue;
+
+  const pattern = new RegExp(
+    `(${safeTerms.map(escapeRegExp).join("|")})`,
+    "ig",
+  );
+  return textValue.split(pattern).map((part, index) => {
+    const isMatch = safeTerms.some(
+      (term) => term.toLocaleLowerCase() === part.toLocaleLowerCase(),
+    );
+    return isMatch ? (
+      <Box
+        as="mark"
+        key={`match-${index}`}
+        bg="yellow.200"
+        color="inherit"
+        px="1px"
+        borderRadius="2px"
+      >
+        {part}
+      </Box>
+    ) : (
+      part
+    );
+  });
+};
+
 const displayValue = (value) => {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -220,6 +253,19 @@ export default function AdminConsolePage() {
   const [resumeViewLoading, setResumeViewLoading] = useState(false);
 
   const [activeSection, setActiveSection] = useState("home");
+
+  // Talent Search (profile-only first milestone).
+  const [talentSearch, setTalentSearch] = useState("");
+  const [talentLocation, setTalentLocation] = useState("");
+  const [talentDesiredTitle, setTalentDesiredTitle] = useState("");
+  const [talentNoticePeriodMax, setTalentNoticePeriodMax] = useState("");
+  const [talentSort, setTalentSort] = useState("NEWEST");
+  const [talentRows, setTalentRows] = useState([]);
+  const [talentPage, setTalentPage] = useState(0);
+  const [talentTotalPages, setTalentTotalPages] = useState(0);
+  const [talentTotalElements, setTalentTotalElements] = useState(0);
+  const [talentLoading, setTalentLoading] = useState(false);
+  const [talentError, setTalentError] = useState("");
   const [pendingVerifications, setPendingVerifications] = useState([]);
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [verificationError, setVerificationError] = useState("");
@@ -315,6 +361,78 @@ export default function AdminConsolePage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const runTalentSearch = async (requestedPage = 0, overrides = {}) => {
+    const values = {
+      q: overrides.q ?? talentSearch,
+      location: overrides.location ?? talentLocation,
+      desiredTitle: overrides.desiredTitle ?? talentDesiredTitle,
+      noticePeriodMax: overrides.noticePeriodMax ?? talentNoticePeriodMax,
+      sort: overrides.sort ?? talentSort,
+    };
+
+    try {
+      setTalentLoading(true);
+      setTalentError("");
+
+      const params = {
+        page: requestedPage,
+        size: 25,
+        sort: values.sort,
+      };
+      if (values.q.trim()) params.q = values.q.trim();
+      if (values.location.trim()) params.location = values.location.trim();
+      if (values.desiredTitle.trim()) {
+        params.desiredTitle = values.desiredTitle.trim();
+      }
+      if (
+        values.noticePeriodMax !== "" &&
+        values.noticePeriodMax !== null &&
+        values.noticePeriodMax !== undefined
+      ) {
+        params.noticePeriodMax = values.noticePeriodMax;
+      }
+
+      const response = await adminCandidateApi.searchTalent(params);
+      const pageData = response.data || {};
+      setTalentRows(Array.isArray(pageData.content) ? pageData.content : []);
+      setTalentPage(
+        Number.isInteger(pageData.number) ? pageData.number : requestedPage,
+      );
+      setTalentTotalPages(
+        Number.isInteger(pageData.totalPages) ? pageData.totalPages : 0,
+      );
+      setTalentTotalElements(
+        Number.isInteger(pageData.totalElements) ? pageData.totalElements : 0,
+      );
+    } catch (e) {
+      setTalentRows([]);
+      setTalentTotalPages(0);
+      setTalentTotalElements(0);
+      setTalentError(
+        e.response?.data?.message || "Unable to search candidate profiles.",
+      );
+    } finally {
+      setTalentLoading(false);
+    }
+  };
+
+  const clearTalentSearch = () => {
+    const empty = {
+      q: "",
+      location: "",
+      desiredTitle: "",
+      noticePeriodMax: "",
+      sort: "NEWEST",
+    };
+    setTalentSearch(empty.q);
+    setTalentLocation(empty.location);
+    setTalentDesiredTitle(empty.desiredTitle);
+    setTalentNoticePeriodMax(empty.noticePeriodMax);
+    setTalentSort(empty.sort);
+    setTalentPage(0);
+    runTalentSearch(0, empty);
   };
 
   const loadDirectory = async (
@@ -1034,12 +1152,29 @@ export default function AdminConsolePage() {
                         </Text>
                         Directory
                       </Button>
-                      <Button {...soonButton}>
+                      <Button
+                        {...navButton}
+                        bg={
+                          activeSection === "talent-search"
+                            ? "#7A2144"
+                            : "transparent"
+                        }
+                        _hover={{
+                          bg:
+                            activeSection === "talent-search"
+                              ? "#7A2144"
+                              : "#542039",
+                        }}
+                        onClick={() => {
+                          setActiveSection("talent-search");
+                          setTalentPage(0);
+                          runTalentSearch(0);
+                        }}
+                      >
                         <Text as="span" w="22px" color="#E8BD70">
                           ⌘
                         </Text>
                         Talent Search
-                        {soonBadge}
                       </Button>
                       <Text {...sectionHeading}>CANDIDATES</Text>
                       <Button
@@ -2234,6 +2369,338 @@ export default function AdminConsolePage() {
                 </Box>
               </VStack>
             </Box>
+            {activeSection === "talent-search" && (
+              <VStack align="stretch" spacing={5}>
+                <Box>
+                  <Heading size="md" color="brand.500">
+                    Talent Search
+                  </Heading>
+                  <Text mt={2} fontSize="sm" color="taupe.600">
+                    Search all candidate profiles available in the platform.
+                    This first milestone searches profile information only;
+                    resume text search is not yet enabled.
+                  </Text>
+                </Box>
+
+                <Box
+                  bg="white"
+                  border="1px solid"
+                  borderColor="cream.400"
+                  borderRadius="lg"
+                  p={{ base: 4, md: 5 }}
+                >
+                  <VStack align="stretch" spacing={4}>
+                    <FormControl>
+                      <FormLabel fontSize="sm">Keywords</FormLabel>
+                      <Input
+                        value={talentSearch}
+                        onChange={(e) => setTalentSearch(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            setTalentPage(0);
+                            runTalentSearch(0);
+                          }
+                        }}
+                        placeholder="Search title, experience, education or profile summary"
+                      />
+                    </FormControl>
+
+                    <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
+                      <FormControl>
+                        <FormLabel fontSize="sm">Location</FormLabel>
+                        <Input
+                          value={talentLocation}
+                          onChange={(e) => setTalentLocation(e.target.value)}
+                          placeholder="City or state"
+                        />
+                      </FormControl>
+                      <FormControl>
+                        <FormLabel fontSize="sm">Desired title</FormLabel>
+                        <Input
+                          value={talentDesiredTitle}
+                          onChange={(e) =>
+                            setTalentDesiredTitle(e.target.value)
+                          }
+                          placeholder="e.g. Java Developer"
+                        />
+                      </FormControl>
+                      <FormControl>
+                        <FormLabel fontSize="sm">
+                          Maximum notice period (days)
+                        </FormLabel>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={talentNoticePeriodMax}
+                          onChange={(e) =>
+                            setTalentNoticePeriodMax(e.target.value)
+                          }
+                          placeholder="Any notice period"
+                        />
+                      </FormControl>
+                      <FormControl>
+                        <FormLabel fontSize="sm">Sort results by</FormLabel>
+                        <Select
+                          value={talentSort}
+                          onChange={(e) => setTalentSort(e.target.value)}
+                        >
+                          <option value="RELEVANCE">Most relevant</option>
+                          <option value="NEWEST">Newest profiles</option>
+                          <option value="NOTICE_PERIOD">
+                            Shortest notice period
+                          </option>
+                        </Select>
+                      </FormControl>
+                    </SimpleGrid>
+
+                    <HStack justify="flex-end" spacing={3}>
+                      <Button
+                        variant="outlineGold"
+                        onClick={clearTalentSearch}
+                        isLoading={talentLoading}
+                      >
+                        Clear
+                      </Button>
+                      <Button
+                        colorScheme="pink"
+                        onClick={() => {
+                          setTalentPage(0);
+                          runTalentSearch(0);
+                        }}
+                        isLoading={talentLoading}
+                      >
+                        Search Candidates
+                      </Button>
+                    </HStack>
+                  </VStack>
+                </Box>
+
+                {talentError && (
+                  <Alert status="error" borderRadius="md">
+                    <AlertIcon />
+                    {talentError}
+                  </Alert>
+                )}
+
+                <Box
+                  bg="white"
+                  border="1px solid"
+                  borderColor="cream.400"
+                  borderRadius="lg"
+                  overflow="hidden"
+                >
+                  <Flex
+                    p={4}
+                    align={{ base: "stretch", md: "center" }}
+                    justify="space-between"
+                    direction={{ base: "column", md: "row" }}
+                    gap={2}
+                    borderBottom="1px solid"
+                    borderColor="cream.300"
+                  >
+                    <Box>
+                      <Heading size="sm" color="brand.500">
+                        Search Results
+                      </Heading>
+                      <Text fontSize="xs" color="taupe.500" mt={1}>
+                        {talentTotalElements} candidate profile(s) found
+                      </Text>
+                    </Box>
+                    <Badge colorScheme="blue" alignSelf="flex-start">
+                      All profiles · Profile search
+                    </Badge>
+                  </Flex>
+
+                  {talentLoading ? (
+                    <Flex justify="center" py={12}>
+                      <Spinner size="lg" color="accent.500" />
+                    </Flex>
+                  ) : (
+                    <Box overflowX="auto">
+                      <Table size="sm">
+                        <Thead bg="cream.100">
+                          <Tr>
+                            <Th>Candidate</Th>
+                            <Th>Desired role</Th>
+                            <Th>Location</Th>
+                            <Th>Notice period</Th>
+                            <Th>Visibility</Th>
+                            <Th>Published</Th>
+                            <Th textAlign="right">Action</Th>
+                          </Tr>
+                        </Thead>
+                        <Tbody>
+                          {talentRows.map((candidate) => (
+                            <Tr key={candidate.candidateId}>
+                              <Td>
+                                <Text fontWeight="700">
+                                  {candidate.fullName || "Candidate"}
+                                </Text>
+                                <Text fontSize="xs" color="taupe.500">
+                                  {candidate.candidateCode || ""}
+                                </Text>
+                              </Td>
+                              <Td>
+                                {candidate.desiredTitle || "—"}
+                                {candidate.functionalArea && (
+                                  <Text fontSize="xs" color="taupe.500">
+                                    {candidate.functionalArea}
+                                  </Text>
+                                )}
+                                {candidate.matchReasons?.length > 0 && (
+                                  <Box mt={2} maxW="320px">
+                                    <Text
+                                      fontSize="xs"
+                                      fontWeight="semibold"
+                                      color="taupe.600"
+                                      mb={1}
+                                    >
+                                      Why this matched
+                                    </Text>
+                                    <VStack align="stretch" spacing={1}>
+                                      {candidate.matchReasons
+                                        .slice(0, 3)
+                                        .map((reason, index) => (
+                                          <HStack
+                                            key={`${reason.category}-${reason.value}-${index}`}
+                                            spacing={2}
+                                            align="center"
+                                            minW={0}
+                                          >
+                                            <Badge
+                                              colorScheme="purple"
+                                              variant="subtle"
+                                              flexShrink={0}
+                                              textTransform="none"
+                                            >
+                                              {(reason.category || "Match")
+                                                .replaceAll("_", " ")
+                                                .toLowerCase()
+                                                .replace(/\b\w/g, (letter) =>
+                                                  letter.toUpperCase(),
+                                                )}
+                                            </Badge>
+                                            <Text
+                                              fontSize="xs"
+                                              color="taupe.600"
+                                              noOfLines={1}
+                                              minW={0}
+                                              title={reason.value}
+                                            >
+                                              {highlightMatchedTerms(
+                                                reason.value,
+                                                reason.matchedTerms,
+                                              )}
+                                            </Text>
+                                          </HStack>
+                                        ))}
+                                      {candidate.matchReasons.length > 3 && (
+                                        <Text fontSize="xs" color="taupe.500">
+                                          +{candidate.matchReasons.length - 3}{" "}
+                                          more matches
+                                        </Text>
+                                      )}
+                                    </VStack>
+                                  </Box>
+                                )}
+                              </Td>
+                              <Td>
+                                {[candidate.city, candidate.stateCountry]
+                                  .filter(Boolean)
+                                  .join(", ") || "—"}
+                              </Td>
+                              <Td>{candidate.noticePeriod || "—"}</Td>
+                              <Td>
+                                <Badge
+                                  colorScheme={
+                                    candidate.visibilityMode === "OPEN"
+                                      ? "green"
+                                      : "purple"
+                                  }
+                                >
+                                  {candidate.visibilityMode || "—"}
+                                </Badge>
+                              </Td>
+                              <Td>
+                                {candidate.publishedAt
+                                  ? new Date(
+                                      candidate.publishedAt,
+                                    ).toLocaleDateString()
+                                  : "—"}
+                              </Td>
+                              <Td textAlign="right">
+                                <Button
+                                  size="xs"
+                                  variant="outlineGold"
+                                  onClick={() =>
+                                    openCandidateProfile(candidate)
+                                  }
+                                >
+                                  View Profile
+                                </Button>
+                              </Td>
+                            </Tr>
+                          ))}
+                          {talentRows.length === 0 && (
+                            <Tr>
+                              <Td colSpan={7}>
+                                <Text
+                                  py={8}
+                                  textAlign="center"
+                                  color="taupe.500"
+                                >
+                                  {talentTotalElements === 0
+                                    ? "No matching candidate profiles. Try changing your search criteria."
+                                    : "No results on this page."}
+                                </Text>
+                              </Td>
+                            </Tr>
+                          )}
+                        </Tbody>
+                      </Table>
+                    </Box>
+                  )}
+
+                  <Flex
+                    p={4}
+                    justify="space-between"
+                    align={{ base: "stretch", md: "center" }}
+                    direction={{ base: "column", md: "row" }}
+                    gap={3}
+                    borderTop="1px solid"
+                    borderColor="cream.300"
+                  >
+                    <Text fontSize="xs" color="taupe.500">
+                      Page {talentTotalPages ? talentPage + 1 : 0} of{" "}
+                      {talentTotalPages} · 25 results per page
+                    </Text>
+                    <HStack spacing={2}>
+                      <Button
+                        size="sm"
+                        variant="outlineGold"
+                        isDisabled={talentPage <= 0 || talentLoading}
+                        onClick={() => runTalentSearch(talentPage - 1)}
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outlineGold"
+                        isDisabled={
+                          talentTotalPages === 0 ||
+                          talentPage + 1 >= talentTotalPages ||
+                          talentLoading
+                        }
+                        onClick={() => runTalentSearch(talentPage + 1)}
+                      >
+                        Next
+                      </Button>
+                    </HStack>
+                  </Flex>
+                </Box>
+              </VStack>
+            )}
+
             {activeSection === "verifications" && (
               <VStack align="stretch" spacing={5}>
                 <Box>

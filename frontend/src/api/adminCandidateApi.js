@@ -13,6 +13,8 @@ export const adminCandidateApi = {
 
   getDirectory: (params) => api.get("/admin/candidates/directory", { params }),
 
+  searchTalent: (params) => api.get("/admin/talent-search", { params }),
+
   getById: (candidateId) => api.get(`/admin/candidates/${candidateId}`),
 
   unpublish: (candidateId, payload) =>
