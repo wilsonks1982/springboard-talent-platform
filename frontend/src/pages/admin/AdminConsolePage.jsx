@@ -254,12 +254,13 @@ export default function AdminConsolePage() {
 
   const [activeSection, setActiveSection] = useState("home");
 
-  // Talent Search (profile-only first milestone).
+  // Talent Search (profile, resume, or combined keyword search).
   const [talentSearch, setTalentSearch] = useState("");
   const [talentLocation, setTalentLocation] = useState("");
   const [talentDesiredTitle, setTalentDesiredTitle] = useState("");
   const [talentNoticePeriodMax, setTalentNoticePeriodMax] = useState("");
   const [talentSort, setTalentSort] = useState("NEWEST");
+  const [talentSearchIn, setTalentSearchIn] = useState("PROFILE");
   const [talentRows, setTalentRows] = useState([]);
   const [talentPage, setTalentPage] = useState(0);
   const [talentTotalPages, setTalentTotalPages] = useState(0);
@@ -370,6 +371,7 @@ export default function AdminConsolePage() {
       desiredTitle: overrides.desiredTitle ?? talentDesiredTitle,
       noticePeriodMax: overrides.noticePeriodMax ?? talentNoticePeriodMax,
       sort: overrides.sort ?? talentSort,
+      searchIn: overrides.searchIn ?? talentSearchIn,
     };
 
     try {
@@ -380,6 +382,7 @@ export default function AdminConsolePage() {
         page: requestedPage,
         size: 25,
         sort: values.sort,
+        searchIn: values.searchIn,
       };
       if (values.q.trim()) params.q = values.q.trim();
       if (values.location.trim()) params.location = values.location.trim();
@@ -425,12 +428,14 @@ export default function AdminConsolePage() {
       desiredTitle: "",
       noticePeriodMax: "",
       sort: "NEWEST",
+      searchIn: "PROFILE",
     };
     setTalentSearch(empty.q);
     setTalentLocation(empty.location);
     setTalentDesiredTitle(empty.desiredTitle);
     setTalentNoticePeriodMax(empty.noticePeriodMax);
     setTalentSort(empty.sort);
+    setTalentSearchIn(empty.searchIn);
     setTalentPage(0);
     runTalentSearch(0, empty);
   };
@@ -2376,9 +2381,9 @@ export default function AdminConsolePage() {
                     Talent Search
                   </Heading>
                   <Text mt={2} fontSize="sm" color="taupe.600">
-                    Search all candidate profiles available in the platform.
-                    This first milestone searches profile information only;
-                    resume text search is not yet enabled.
+                    Search candidate profile information, extracted resume text,
+                    or both. Resume search uses successfully parsed resumes
+                    only.
                   </Text>
                 </Box>
 
@@ -2401,11 +2406,27 @@ export default function AdminConsolePage() {
                             runTalentSearch(0);
                           }
                         }}
-                        placeholder="Search title, experience, education or profile summary"
+                        placeholder="Search skills, experience, education, profile or resume keywords"
                       />
                     </FormControl>
 
                     <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
+                      <FormControl>
+                        <FormLabel fontSize="sm">Search in</FormLabel>
+                        <Select
+                          value={talentSearchIn}
+                          onChange={(e) => {
+                            const searchIn = e.target.value;
+                            setTalentSearchIn(searchIn);
+                            setTalentPage(0);
+                            runTalentSearch(0, { searchIn });
+                          }}
+                        >
+                          <option value="PROFILE">Profile</option>
+                          <option value="RESUME">Resume</option>
+                          <option value="BOTH">Both</option>
+                        </Select>
+                      </FormControl>
                       <FormControl>
                         <FormLabel fontSize="sm">Location</FormLabel>
                         <Input
@@ -2503,11 +2524,16 @@ export default function AdminConsolePage() {
                         Search Results
                       </Heading>
                       <Text fontSize="xs" color="taupe.500" mt={1}>
-                        {talentTotalElements} candidate profile(s) found
+                        {talentTotalElements} candidate(s) found
                       </Text>
                     </Box>
                     <Badge colorScheme="blue" alignSelf="flex-start">
-                      All profiles · Profile search
+                      All candidates ·{" "}
+                      {talentSearchIn === "PROFILE"
+                        ? "Profile search"
+                        : talentSearchIn === "RESUME"
+                          ? "Resume search"
+                          : "Profile + resume search"}
                     </Badge>
                   </Flex>
 
@@ -2564,7 +2590,11 @@ export default function AdminConsolePage() {
                                           <HStack
                                             key={`${reason.category}-${reason.value}-${index}`}
                                             spacing={2}
-                                            align="center"
+                                            align={
+                                              reason.category === "RESUME"
+                                                ? "start"
+                                                : "center"
+                                            }
                                             minW={0}
                                           >
                                             <Badge
@@ -2583,8 +2613,22 @@ export default function AdminConsolePage() {
                                             <Text
                                               fontSize="xs"
                                               color="taupe.600"
-                                              noOfLines={1}
+                                              noOfLines={
+                                                reason.category === "RESUME"
+                                                  ? 2
+                                                  : 1
+                                              }
                                               minW={0}
+                                              whiteSpace={
+                                                reason.category === "RESUME"
+                                                  ? "normal"
+                                                  : "nowrap"
+                                              }
+                                              lineHeight={
+                                                reason.category === "RESUME"
+                                                  ? "short"
+                                                  : "normal"
+                                              }
                                               title={reason.value}
                                             >
                                               {highlightMatchedTerms(
@@ -2650,7 +2694,7 @@ export default function AdminConsolePage() {
                                   color="taupe.500"
                                 >
                                   {talentTotalElements === 0
-                                    ? "No matching candidate profiles. Try changing your search criteria."
+                                    ? "No matching candidates. Try changing your search criteria."
                                     : "No results on this page."}
                                 </Text>
                               </Td>

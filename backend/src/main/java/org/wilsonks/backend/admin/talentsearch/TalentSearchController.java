@@ -27,11 +27,12 @@ public class TalentSearchController {
             @RequestParam(required = false) String desiredTitle,
             @RequestParam(required = false) @Min(0) Integer noticePeriodMax,
             @RequestParam(defaultValue = "NEWEST") TalentSearchSort sort,
+            @RequestParam(defaultValue = "PROFILE") TalentSearchScope searchIn,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size
     ) {
         return talentSearchService.search(
-                q, location, desiredTitle, noticePeriodMax, sort, page, size
+                q, location, desiredTitle, noticePeriodMax, sort, searchIn, page, size
         );
     }
 }

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.core.io.Resource;
 import org.wilsonks.backend.domain.Candidate;
 import org.wilsonks.backend.domain.CandidateDocument;
 import org.wilsonks.backend.domain.enums.DocumentType;
@@ -22,6 +23,7 @@ public class CandidateDocumentService {
     private final CandidateDocumentRepository documentsRepo;
     private final CandidatesRepository candidatesRepo;
     private final DocumentStorageService storageService;
+    private final PdfTextExtractionService pdfTextExtractionService;
 
     @Transactional
     public CandidateDocument uploadResume(UUID userId, MultipartFile file)
@@ -52,10 +54,41 @@ public class CandidateDocumentService {
         document.setContentType(file.getContentType());
         document.setFileSize(file.getSize());
         document.setUploadedAt(OffsetDateTime.now());
-        document.setParsingStatus(ParsingStatus.NOT_STARTED);
+        document.setParsingStatus(ParsingStatus.PROCESSING);
         document.setParsingError(null);
+        document.setExtractedText(null);
 
-        return documentsRepo.save(document);
+        // Persist PROCESSING before extraction so the state is explicit in the database.
+        CandidateDocument processingDocument = documentsRepo.saveAndFlush(document);
+
+        try {
+            Resource resumeResource = storageService.load(storageKey);
+            String extractedText;
+
+            try (var inputStream = resumeResource.getInputStream()) {
+                extractedText = pdfTextExtractionService.extractText(inputStream);
+            }
+
+            if (extractedText == null || extractedText.isBlank()) {
+                processingDocument.setParsingStatus(ParsingStatus.FAILED);
+                processingDocument.setParsingError(
+                        "No searchable text was found in this PDF. Scanned/image-only resumes require OCR."
+                );
+                processingDocument.setExtractedText(null);
+            } else {
+                processingDocument.setExtractedText(extractedText);
+                processingDocument.setParsingStatus(ParsingStatus.COMPLETED);
+                processingDocument.setParsingError(null);
+            }
+        } catch (Exception exception) {
+            // Keep the uploaded resume even if text extraction fails.
+            processingDocument.setExtractedText(null);
+            processingDocument.setParsingStatus(ParsingStatus.FAILED);
+            processingDocument.setParsingError("Resume text extraction failed: "
+                    + safeParsingError(exception));
+        }
+
+        return documentsRepo.save(processingDocument);
     }
 
     @Transactional(readOnly = true)
@@ -171,6 +204,15 @@ public class CandidateDocumentService {
 
         storageService.delete(document.getStorageKey());
         documentsRepo.delete(document);
+    }
+
+    private String safeParsingError(Exception exception) {
+        String message = exception.getMessage();
+        if (message == null || message.isBlank()) {
+            return exception.getClass().getSimpleName();
+        }
+        String sanitized = message.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return sanitized.length() > 500 ? sanitized.substring(0, 500) : sanitized;
     }
 
     private void validateRelievingLetterEligibility(Candidate candidate) {

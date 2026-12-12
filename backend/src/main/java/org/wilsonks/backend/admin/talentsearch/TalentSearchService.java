@@ -21,6 +21,9 @@ import org.wilsonks.backend.domain.CandidateEducation;
 import org.wilsonks.backend.domain.CandidateExperience;
 import org.wilsonks.backend.domain.CandidateIndustry;
 import org.wilsonks.backend.domain.CandidateSkill;
+import org.wilsonks.backend.domain.CandidateDocument;
+import org.wilsonks.backend.domain.enums.DocumentType;
+import org.wilsonks.backend.domain.enums.ParsingStatus;
 import org.wilsonks.backend.repository.CandidatesRepository;
 
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -37,6 +41,11 @@ import java.util.stream.Collectors;
 public class TalentSearchService {
     private static final int DEFAULT_PAGE_SIZE = 25;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final int RESUME_SNIPPET_LENGTH = 180;
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+            "(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b");
+    private static final Pattern PHONE_PATTERN = Pattern.compile(
+            "(?<!\\w)(?:\\+?\\d[\\d\\s().-]{7,}\\d)(?!\\w)");
 
     private final CandidatesRepository candidatesRepository;
     private final AdminAuditLogService adminAuditLogService;
@@ -44,13 +53,14 @@ public class TalentSearchService {
 
     @Transactional(readOnly = true)
     public Page<TalentSearchResult> search(String q, String location, String desiredTitle,
-                                           Integer noticePeriodMax, TalentSearchSort sort, int page, int size) {
+                                           Integer noticePeriodMax, TalentSearchSort sort, TalentSearchScope searchIn, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = size <= 0 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
         TalentSearchSort effectiveSort = sort == null ? TalentSearchSort.NEWEST : sort;
+        TalentSearchScope effectiveScope = searchIn == null ? TalentSearchScope.PROFILE : searchIn;
 
         adminAuditLogService.recordTalentSearch(buildAuditNote(q, location, desiredTitle,
-                noticePeriodMax, effectiveSort, safePage, safeSize));
+                noticePeriodMax, effectiveSort, effectiveScope, safePage, safeSize));
 
         Sort pageableSort = switch (effectiveSort) {
             case NOTICE_PERIOD -> Sort.by(Sort.Order.asc("noticePeriod").nullsLast(),
@@ -62,15 +72,15 @@ public class TalentSearchService {
         Pageable pageable = PageRequest.of(safePage, safeSize, pageableSort);
 
         // First milestone: search every existing Candidate profile, without publication or NDA eligibility filters.
-        Specification<Candidate> specification = matchesText(q)
+        Specification<Candidate> specification = matchesText(q, effectiveScope)
                 .and(matchesLocation(location))
                 .and(matchesDesiredTitle(desiredTitle))
                 .and(matchesNoticePeriod(noticePeriodMax))
-                .and(orderByRelevance(q, effectiveSort));
+                .and(orderByRelevance(q, effectiveSort, effectiveScope));
 
         Page<Candidate> candidates = candidatesRepository.findAll(specification, pageable);
         Map<UUID, List<TalentSearchResult.MatchReason>> reasonsByCandidate =
-                loadMatchReasons(candidates.getContent(), q);
+                loadMatchReasons(candidates.getContent(), q, effectiveScope);
 
         return candidates.map(candidate -> new TalentSearchResult(
                 candidate.getUserId(), candidate.getCandidateCode(), candidate.getFullName(),
@@ -86,7 +96,7 @@ public class TalentSearchService {
      * This is intentionally separate from relevance scoring and does not affect ordering.
      */
     private Map<UUID, List<TalentSearchResult.MatchReason>> loadMatchReasons(
-            List<Candidate> candidates, String queryText) {
+            List<Candidate> candidates, String queryText, TalentSearchScope searchIn) {
         if (candidates.isEmpty() || queryText == null || queryText.isBlank()) {
             return Map.of();
         }
@@ -96,29 +106,38 @@ public class TalentSearchService {
                 .map(Candidate::getUserId)
                 .toList();
 
-        List<CandidateExperience> experiences = entityManager.createQuery(
+        boolean includeProfile = searchIn != TalentSearchScope.RESUME;
+        boolean includeResume = searchIn != TalentSearchScope.PROFILE;
+
+        List<CandidateExperience> experiences = includeProfile ? entityManager.createQuery(
                         "select e from CandidateExperience e where e.candidate.userId in :ids",
                         CandidateExperience.class)
-                .setParameter("ids", candidateIds)
-                .getResultList();
+                .setParameter("ids", candidateIds).getResultList() : List.of();
 
-        List<CandidateEducation> educations = entityManager.createQuery(
+        List<CandidateEducation> educations = includeProfile ? entityManager.createQuery(
                         "select e from CandidateEducation e where e.candidate.userId in :ids",
                         CandidateEducation.class)
-                .setParameter("ids", candidateIds)
-                .getResultList();
+                .setParameter("ids", candidateIds).getResultList() : List.of();
 
-        List<CandidateSkill> skills = entityManager.createQuery(
+        List<CandidateSkill> skills = includeProfile ? entityManager.createQuery(
                         "select s from CandidateSkill s join fetch s.skillTag where s.candidate.userId in :ids",
                         CandidateSkill.class)
-                .setParameter("ids", candidateIds)
-                .getResultList();
+                .setParameter("ids", candidateIds).getResultList() : List.of();
 
-        List<CandidateIndustry> industries = entityManager.createQuery(
+        List<CandidateIndustry> industries = includeProfile ? entityManager.createQuery(
                         "select i from CandidateIndustry i join fetch i.industryTag where i.candidate.userId in :ids",
                         CandidateIndustry.class)
+                .setParameter("ids", candidateIds).getResultList() : List.of();
+
+        List<CandidateDocument> resumes = includeResume ? entityManager.createQuery(
+                        "select d from CandidateDocument d where d.candidate.userId in :ids " +
+                        "and d.documentType = :documentType and d.parsingStatus = :parsingStatus " +
+                        "and d.extractedText is not null",
+                        CandidateDocument.class)
                 .setParameter("ids", candidateIds)
-                .getResultList();
+                .setParameter("documentType", DocumentType.RESUME)
+                .setParameter("parsingStatus", ParsingStatus.COMPLETED)
+                .getResultList() : List.of();
 
         Map<UUID, List<CandidateExperience>> experiencesByCandidate =
                 groupByCandidateId(experiences, e -> e.getCandidate().getUserId());
@@ -133,10 +152,12 @@ public class TalentSearchService {
         for (Candidate candidate : candidates) {
             Map<String, TalentSearchResult.MatchReason> reasons = new LinkedHashMap<>();
 
-            addReason(reasons, "DESIRED_TITLE", candidate.getDesiredTitle(), searchTokens);
-            addReason(reasons, "PROFILE", candidate.getFunctionalArea(), searchTokens);
-            addReason(reasons, "PROFILE", candidate.getPlainLanguagePitch(), searchTokens);
-            addReason(reasons, "PROFILE", candidate.getGrowthAspiration(), searchTokens);
+            if (includeProfile) {
+                addReason(reasons, "DESIRED_TITLE", candidate.getDesiredTitle(), searchTokens);
+                addReason(reasons, "PROFILE", candidate.getFunctionalArea(), searchTokens);
+                addReason(reasons, "PROFILE", candidate.getPlainLanguagePitch(), searchTokens);
+                addReason(reasons, "PROFILE", candidate.getGrowthAspiration(), searchTokens);
+            }
 
             for (CandidateSkill skill : skillsByCandidate.getOrDefault(candidate.getUserId(), List.of())) {
                 if (skill.getSkillTag() != null) {
@@ -164,6 +185,13 @@ public class TalentSearchService {
                 addReason(reasons, "EDUCATION", education.getDegree(), searchTokens);
                 addReason(reasons, "EDUCATION", education.getInstitution(), searchTokens);
                 addReason(reasons, "EDUCATION", education.getFieldOfStudy(), searchTokens);
+            }
+
+            if (includeResume) {
+                resumes.stream()
+                        .filter(document -> document.getCandidate().getUserId().equals(candidate.getUserId()))
+                        .map(CandidateDocument::getExtractedText)
+                        .forEach(text -> addResumeReason(reasons, text, searchTokens));
             }
 
             result.put(candidate.getUserId(), List.copyOf(reasons.values()));
@@ -209,6 +237,30 @@ public class TalentSearchService {
                 category, displayValue, matchingTerms(displayValue, searchTokens)));
     }
 
+    /**
+     * Adds a short, keyword-centered resume excerpt. Contact details are redacted before
+     * the excerpt is returned so extracted resume text is never exposed wholesale.
+     */
+    private void addResumeReason(Map<String, TalentSearchResult.MatchReason> reasons,
+                                 String extractedText, List<String> searchTokens) {
+        if (extractedText == null || extractedText.isBlank()) return;
+
+        String normalizedText = extractedText.toLowerCase(Locale.ROOT);
+        boolean hasMatchingTerm = searchTokens.stream()
+                .anyMatch(token -> normalizedText.contains(token.toLowerCase(Locale.ROOT)));
+        if (!hasMatchingTerm) return;
+
+        String safeText = EMAIL_PATTERN.matcher(extractedText).replaceAll("[email hidden]");
+        safeText = PHONE_PATTERN.matcher(safeText).replaceAll("[phone hidden]");
+
+        String displayValue = matchingResumeSnippet(safeText.trim(), searchTokens);
+        if (displayValue.isBlank()) return;
+
+        String key = "RESUME|" + displayValue.toLowerCase(Locale.ROOT);
+        reasons.putIfAbsent(key, new TalentSearchResult.MatchReason(
+                "RESUME", displayValue, matchingTerms(displayValue, searchTokens)));
+    }
+
     /** Returns only query tokens that visibly occur in the displayed match text. */
     private List<String> matchingTerms(String value, List<String> searchTokens) {
         if (value == null || value.isBlank()) return List.of();
@@ -217,6 +269,36 @@ public class TalentSearchService {
                 .filter(token -> normalized.contains(token.toLowerCase(Locale.ROOT)))
                 .distinct()
                 .toList();
+    }
+
+    private String matchingResumeSnippet(String value, List<String> searchTokens) {
+        if (value.length() <= RESUME_SNIPPET_LENGTH) return value;
+
+        String lower = value.toLowerCase(Locale.ROOT);
+        int matchIndex = searchTokens.stream()
+                .mapToInt(token -> lower.indexOf(token.toLowerCase(Locale.ROOT)))
+                .filter(index -> index >= 0)
+                .min()
+                .orElse(0);
+
+        int start = Math.max(0, matchIndex - 65);
+        int end = Math.min(value.length(), start + RESUME_SNIPPET_LENGTH);
+        if (end - start < RESUME_SNIPPET_LENGTH) {
+            start = Math.max(0, end - RESUME_SNIPPET_LENGTH);
+        }
+
+        // Avoid cutting words at either edge where possible.
+        if (start > 0) {
+            int nextSpace = value.indexOf(' ', start);
+            if (nextSpace >= 0 && nextSpace < matchIndex) start = nextSpace + 1;
+        }
+        if (end < value.length()) {
+            int previousSpace = value.lastIndexOf(' ', end);
+            if (previousSpace > matchIndex) end = previousSpace;
+        }
+
+        String snippet = value.substring(start, end).trim();
+        return (start > 0 ? "..." : "") + snippet + (end < value.length() ? "..." : "");
     }
 
     private String matchingSnippet(String value, List<String> searchTokens) {
@@ -237,10 +319,11 @@ public class TalentSearchService {
     }
 
     private String buildAuditNote(String q, String location, String desiredTitle,
-                                  Integer noticePeriodMax, TalentSearchSort sort, int page, int size) {
+                                  Integer noticePeriodMax, TalentSearchSort sort, TalentSearchScope searchIn, int page, int size) {
         return "q=" + safe(q) + "; location=" + safe(location) + "; desiredTitle=" + safe(desiredTitle)
                 + "; noticePeriodMax=" + (noticePeriodMax == null ? "" : noticePeriodMax)
-                + "; sort=" + sort.name() + "; page=" + page + "; size=" + size;
+                + "; sort=" + sort.name() + "; searchIn=" + searchIn.name()
+                + "; page=" + page + "; size=" + size;
     }
 
     private String safe(String value) {
@@ -248,7 +331,7 @@ public class TalentSearchService {
     }
 
     /** Keyword search excludes identity and location fields; location has its own filter. */
-    private Specification<Candidate> matchesText(String queryText) {
+    private Specification<Candidate> matchesText(String queryText, TalentSearchScope searchIn) {
         return (root, query, cb) -> {
             if (queryText == null || queryText.isBlank()) return cb.conjunction();
 
@@ -257,14 +340,19 @@ public class TalentSearchService {
                 String term = likePattern(raw);
                 List<Predicate> matches = new ArrayList<>();
 
-                matches.add(like(cb, root.get("desiredTitle"), term));
-                matches.add(like(cb, root.get("functionalArea"), term));
-                matches.add(like(cb, root.get("plainLanguagePitch"), term));
-                matches.add(like(cb, root.get("growthAspiration"), term));
-                matches.add(experienceExists(root, query, cb, raw, false));
-                matches.add(educationExists(root, query, cb, raw, false));
-                matches.add(skillExists(root, query, cb, raw, false));
-                matches.add(industryExists(root, query, cb, raw, false));
+                if (searchIn != TalentSearchScope.RESUME) {
+                    matches.add(like(cb, root.get("desiredTitle"), term));
+                    matches.add(like(cb, root.get("functionalArea"), term));
+                    matches.add(like(cb, root.get("plainLanguagePitch"), term));
+                    matches.add(like(cb, root.get("growthAspiration"), term));
+                    matches.add(experienceExists(root, query, cb, raw, false));
+                    matches.add(educationExists(root, query, cb, raw, false));
+                    matches.add(skillExists(root, query, cb, raw, false));
+                    matches.add(industryExists(root, query, cb, raw, false));
+                }
+                if (searchIn != TalentSearchScope.PROFILE) {
+                    matches.add(resumeExists(root, query, cb, raw, false));
+                }
 
                 // Every token must match at least one searchable field/category.
                 requiredTerms.add(cb.or(matches.toArray(Predicate[]::new)));
@@ -274,7 +362,7 @@ public class TalentSearchService {
     }
 
     /** Adds weighted relevance ordering only to the result query, never to the count query. */
-    private Specification<Candidate> orderByRelevance(String queryText, TalentSearchSort sort) {
+    private Specification<Candidate> orderByRelevance(String queryText, TalentSearchSort sort, TalentSearchScope searchIn) {
         return (root, query, cb) -> {
             if (sort != TalentSearchSort.RELEVANCE) return cb.conjunction();
 
@@ -290,7 +378,7 @@ public class TalentSearchService {
 
             Expression<Integer> totalScore = null;
             for (String raw : tokens(queryText)) {
-                Expression<Integer> tokenScore = scoreToken(root, query, cb, raw);
+                Expression<Integer> tokenScore = scoreToken(root, query, cb, raw, searchIn);
                 totalScore = totalScore == null ? tokenScore : cb.sum(totalScore, tokenScore);
             }
 
@@ -308,35 +396,37 @@ public class TalentSearchService {
      * substring matches receive half. Scores from different categories and tokens accumulate.
      */
     private Expression<Integer> scoreToken(Root<Candidate> root, CriteriaQuery<?> query,
-                                           CriteriaBuilder cb, String raw) {
+                                           CriteriaBuilder cb, String raw, TalentSearchScope searchIn) {
         String pattern = likePattern(raw);
         List<Expression<Integer>> parts = new ArrayList<>();
 
-        parts.add(weighted(cb,
-                skillExists(root, query, cb, raw, true),
-                skillExists(root, query, cb, raw, false), 100));
-        parts.add(weighted(cb,
-                industryExists(root, query, cb, raw, true),
-                industryExists(root, query, cb, raw, false), 80));
-        parts.add(weighted(cb,
-                equal(cb, root.get("desiredTitle"), raw),
-                like(cb, root.get("desiredTitle"), pattern), 60));
-        parts.add(weighted(cb,
-                experienceExists(root, query, cb, raw, true),
-                experienceExists(root, query, cb, raw, false), 40));
-        parts.add(weighted(cb,
-                educationExists(root, query, cb, raw, true),
-                educationExists(root, query, cb, raw, false), 20));
+        if (searchIn != TalentSearchScope.RESUME) {
+            parts.add(weighted(cb, skillExists(root, query, cb, raw, true),
+                    skillExists(root, query, cb, raw, false), 100));
+            parts.add(weighted(cb, industryExists(root, query, cb, raw, true),
+                    industryExists(root, query, cb, raw, false), 80));
+            parts.add(weighted(cb, equal(cb, root.get("desiredTitle"), raw),
+                    like(cb, root.get("desiredTitle"), pattern), 60));
+            parts.add(weighted(cb, experienceExists(root, query, cb, raw, true),
+                    experienceExists(root, query, cb, raw, false), 40));
+            parts.add(weighted(cb, educationExists(root, query, cb, raw, true),
+                    educationExists(root, query, cb, raw, false), 20));
 
-        Predicate generalExact = cb.or(
-                equal(cb, root.get("functionalArea"), raw),
-                equal(cb, root.get("plainLanguagePitch"), raw),
-                equal(cb, root.get("growthAspiration"), raw));
-        Predicate generalPartial = cb.or(
-                like(cb, root.get("functionalArea"), pattern),
-                like(cb, root.get("plainLanguagePitch"), pattern),
-                like(cb, root.get("growthAspiration"), pattern));
-        parts.add(weighted(cb, generalExact, generalPartial, 10));
+            Predicate generalExact = cb.or(
+                    equal(cb, root.get("functionalArea"), raw),
+                    equal(cb, root.get("plainLanguagePitch"), raw),
+                    equal(cb, root.get("growthAspiration"), raw));
+            Predicate generalPartial = cb.or(
+                    like(cb, root.get("functionalArea"), pattern),
+                    like(cb, root.get("plainLanguagePitch"), pattern),
+                    like(cb, root.get("growthAspiration"), pattern));
+            parts.add(weighted(cb, generalExact, generalPartial, 10));
+        }
+        if (searchIn != TalentSearchScope.PROFILE) {
+            parts.add(weighted(cb,
+                    resumeExists(root, query, cb, raw, true),
+                    resumeExists(root, query, cb, raw, false), 15));
+        }
 
         Expression<Integer> score = parts.get(0);
         for (int i = 1; i < parts.size(); i++) score = cb.sum(score, parts.get(i));
@@ -408,6 +498,23 @@ public class TalentSearchService {
                 like(cb, education.get("fieldOfStudy"), likePattern(raw)));
         subquery.select(cb.literal(1));
         subquery.where(cb.equal(education.get("candidate").get("userId"), candidate.get("userId")), fields);
+        return cb.exists(subquery);
+    }
+
+    private Predicate resumeExists(Root<Candidate> candidate, CriteriaQuery<?> query,
+                                   CriteriaBuilder cb, String raw, boolean exact) {
+        Subquery<Integer> subquery = query.subquery(Integer.class);
+        Root<CandidateDocument> document = subquery.from(CandidateDocument.class);
+        Expression<String> extractedText = cb.lower(cb.coalesce(document.get("extractedText"), ""));
+        Predicate textMatch = exact
+                ? cb.equal(extractedText, raw)
+                : cb.like(extractedText, likePattern(raw), '\\');
+        subquery.select(cb.literal(1));
+        subquery.where(
+                cb.equal(document.get("candidate").get("userId"), candidate.get("userId")),
+                cb.equal(document.get("documentType"), DocumentType.RESUME),
+                cb.equal(document.get("parsingStatus"), ParsingStatus.COMPLETED),
+                textMatch);
         return cb.exists(subquery);
     }
 

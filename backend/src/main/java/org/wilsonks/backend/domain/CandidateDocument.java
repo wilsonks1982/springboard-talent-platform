@@ -59,4 +59,11 @@ public class CandidateDocument {
     @Column(name = "parsing_error", columnDefinition = "TEXT")
     private String parsingError;
 
+    /**
+     * Searchable text extracted from RESUME PDFs only.
+     * Never expose this field through candidate/employer document responses.
+     */
+    @Column(name = "extracted_text", columnDefinition = "TEXT")
+    private String extractedText;
+
 }

@@ -104,6 +104,13 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- PDF text extraction for candidate resume indexing -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.8</version>
+        </dependency>
+
         <!-- Azure Blob Storage -->
         <dependency>
             <groupId>com.azure</groupId>
