@@ -1232,7 +1232,7 @@ export default function AdminConsolePage() {
                           </Badge>
                         )}
                       </Button>
-                      <Button {...soonButton}>
+                      {/* <Button {...soonButton}>
                         <Text as="span" w="22px" color="#E8BD70">
                           ⇧
                         </Text>
@@ -1243,7 +1243,7 @@ export default function AdminConsolePage() {
                           ☷
                         </Text>
                         Service Requests{soonBadge}
-                      </Button>
+                      </Button> */}
 
                       <Divider borderColor="#765064" my={3} />
                       <Text {...sectionHeading}>REVIEWS &amp; OPERATIONS</Text>
@@ -1282,7 +1282,7 @@ export default function AdminConsolePage() {
                         </Text>
                         Application Review{soonBadge}
                       </Button>
-                      <Button {...soonButton}>
+                      {/* <Button {...soonButton}>
                         <Text as="span" w="22px" color="#E8BD70">
                           ↗
                         </Text>
@@ -1305,7 +1305,7 @@ export default function AdminConsolePage() {
                           ▧
                         </Text>
                         Brand Pages Awaiting Review{soonBadge}
-                      </Button>
+                      </Button> */}
 
                       <Divider borderColor="#765064" my={3} />
                       <Text {...sectionHeading}>ADMINISTRATION</Text>
@@ -1313,9 +1313,9 @@ export default function AdminConsolePage() {
                         <Text as="span" w="22px" color="#E8BD70">
                           ⚙
                         </Text>
-                        Admin Accounts &amp; Audit Log{soonBadge}
+                        Audit Log{soonBadge}
                       </Button>
-
+                      {/* 
                       <Divider borderColor="#765064" my={3} />
                       <Text {...sectionHeading}>PROGRAMMES</Text>
                       <Button {...soonButton}>
@@ -1323,7 +1323,7 @@ export default function AdminConsolePage() {
                           ♧
                         </Text>
                         Mentors &amp; Recruitment Partners{soonBadge}
-                      </Button>
+                      </Button> */}
                     </>
                   );
                 })()}
