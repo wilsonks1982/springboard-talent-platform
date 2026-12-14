@@ -48,6 +48,7 @@ import BrandWordmark from "../../components/brand/BrandWordmark";
 import { authApi } from "../../api/authApi";
 import { employerEngagementApi } from "../../api/employerEngagementApi";
 import { employerJobApi } from "../../api/employerJobApi";
+import { employerCandidatePoolApi } from "../../api/employerCandidatePoolApi";
 import { clearAuth } from "../../store/authSlice";
 
 const ENGAGEMENT_DETAILS = {
@@ -298,45 +299,91 @@ export default function EmployerLandingPage() {
             spacing={2}
             overflowX={{ base: "auto", md: "visible" }}
           >
-            {[
-              { id: "overview", label: "Overview", Icon: LayoutDashboard },
-              {
-                id: "hiring",
-                label: "Hiring & Talent Search",
-                Icon: BriefcaseBusiness,
-              },
-              {
-                id: "outplacement",
-                label: "Outplacement Support",
-                Icon: UsersRound,
-              },
-            ].map(({ id, label, Icon }) => (
-              <Button
-                key={id}
-                justifyContent="flex-start"
-                textAlign="left"
-                whiteSpace="normal"
-                minH="44px"
-                h="auto"
-                py={3}
-                variant="ghost"
-                color={activeSection === id ? "brand.500" : "taupe.600"}
-                bg={activeSection === id ? "white" : "transparent"}
-                border="1px solid"
-                borderColor={
-                  activeSection === id ? "accent.200" : "transparent"
-                }
-                boxShadow={
-                  activeSection === id ? "0 1px 3px rgba(0,0,0,0.04)" : "none"
-                }
-                fontWeight={activeSection === id ? "700" : "600"}
-                leftIcon={<Icon size={17} />}
-                aria-current={activeSection === id ? "page" : undefined}
-                onClick={() => setActiveSection(id)}
+            <Button
+              justifyContent="flex-start"
+              textAlign="left"
+              whiteSpace="normal"
+              minH="44px"
+              h="auto"
+              py={3}
+              variant="ghost"
+              color={activeSection === "overview" ? "brand.500" : "taupe.600"}
+              bg={activeSection === "overview" ? "white" : "transparent"}
+              border="1px solid"
+              borderColor={
+                activeSection === "overview" ? "accent.200" : "transparent"
+              }
+              fontWeight={activeSection === "overview" ? "700" : "600"}
+              leftIcon={<LayoutDashboard size={17} />}
+              onClick={() => setActiveSection("overview")}
+            >
+              Overview
+            </Button>
+            <Box>
+              <HStack px={3} py={2} color="taupe.500">
+                <BriefcaseBusiness size={16} />
+                <Text fontSize="sm" fontWeight="700">
+                  Hiring &amp; Talent Search
+                </Text>
+              </HStack>
+              <Stack
+                pl={{ base: 0, md: 4 }}
+                spacing={1}
+                direction={{ base: "row", md: "column" }}
               >
-                {label}
-              </Button>
-            ))}
+                {[
+                  { id: "job-postings", label: "Job Postings" },
+                  { id: "candidate-pool", label: "Candidate Pool" },
+                ].map((item) => (
+                  <Button
+                    key={item.id}
+                    size="sm"
+                    justifyContent="flex-start"
+                    textAlign="left"
+                    whiteSpace="normal"
+                    minH="38px"
+                    h="auto"
+                    py={2}
+                    px={3}
+                    variant="ghost"
+                    color={
+                      activeSection === item.id ? "brand.500" : "taupe.600"
+                    }
+                    bg={activeSection === item.id ? "white" : "transparent"}
+                    border="1px solid"
+                    borderColor={
+                      activeSection === item.id ? "accent.200" : "transparent"
+                    }
+                    fontWeight={activeSection === item.id ? "700" : "500"}
+                    onClick={() => setActiveSection(item.id)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </Stack>
+            </Box>
+            <Button
+              justifyContent="flex-start"
+              textAlign="left"
+              whiteSpace="normal"
+              minH="44px"
+              h="auto"
+              py={3}
+              variant="ghost"
+              color={
+                activeSection === "outplacement" ? "brand.500" : "taupe.600"
+              }
+              bg={activeSection === "outplacement" ? "white" : "transparent"}
+              border="1px solid"
+              borderColor={
+                activeSection === "outplacement" ? "accent.200" : "transparent"
+              }
+              fontWeight={activeSection === "outplacement" ? "700" : "600"}
+              leftIcon={<UsersRound size={17} />}
+              onClick={() => setActiveSection("outplacement")}
+            >
+              Outplacement Support
+            </Button>
           </Stack>
           <Box
             display={{ base: "none", md: "block" }}
@@ -458,7 +505,7 @@ export default function EmployerLandingPage() {
                         const Icon = details?.Icon || Building2;
                         const target =
                           type === "HIRING_TALENT_SEARCH"
-                            ? "hiring"
+                            ? "job-postings"
                             : "outplacement";
                         return (
                           <Box
@@ -513,7 +560,8 @@ export default function EmployerLandingPage() {
               </>
             )}
 
-            {activeSection === "hiring" && (
+            {(activeSection === "job-postings" ||
+              activeSection === "candidate-pool") && (
               <>
                 <Box>
                   <Text textStyle="overline" color="accent.600" mb={3}>
@@ -524,11 +572,14 @@ export default function EmployerLandingPage() {
                     fontWeight="500"
                     color="brand.500"
                   >
-                    Hiring &amp; Talent Search
+                    {activeSection === "job-postings"
+                      ? "Job Postings"
+                      : "Candidate Pool"}
                   </Heading>
                   <Text mt={3} color="taupe.600">
-                    Create and manage job postings for your recruitment
-                    pipeline.
+                    {activeSection === "job-postings"
+                      ? "Create and manage job postings for your recruitment pipeline."
+                      : "Search published candidate profiles available to your company."}
                   </Text>
                   <Box mt={5} w="58px" h="3px" bg="accent.500" />
                 </Box>
@@ -590,14 +641,20 @@ export default function EmployerLandingPage() {
                           <StatusIndicator status={status} />
                         </HStack>
                         {status === "ACTIVE" ? (
-                          <EmployerJobsPanel
-                            engagementId={engagement.engagementId}
-                          />
+                          activeSection === "job-postings" ? (
+                            <EmployerJobsPanel
+                              engagementId={engagement.engagementId}
+                            />
+                          ) : (
+                            <EmployerCandidatePoolPanel
+                              engagementId={engagement.engagementId}
+                            />
+                          )
                         ) : (
                           <Text color="taupe.600" fontSize="sm">
                             {status === "SUSPENDED"
                               ? "This engagement is suspended. Contact Springboard for assistance."
-                              : "Springboard is reviewing this engagement. Job posting features will be available after approval."}
+                              : "Springboard is reviewing this engagement. Candidate search and job posting features will be available after approval."}
                           </Text>
                         )}
                       </Box>
@@ -1191,5 +1248,379 @@ function EmployerJobsPanel({ engagementId }) {
         </Stack>
       )}
     </Box>
+  );
+}
+
+function EmployerCandidatePoolPanel({ engagementId }) {
+  const [filters, setFilters] = useState({
+    q: "",
+    location: "",
+    desiredTitle: "",
+    noticePeriodMax: "",
+    sort: "NEWEST",
+  });
+  const [results, setResults] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [searched, setSearched] = useState(false);
+
+  const runSearch = useCallback(
+    async (pageNumber = 0, submittedFilters = filters) => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = {
+          q: submittedFilters.q.trim() || undefined,
+          location: submittedFilters.location.trim() || undefined,
+          desiredTitle: submittedFilters.desiredTitle.trim() || undefined,
+          noticePeriodMax:
+            submittedFilters.noticePeriodMax === ""
+              ? undefined
+              : Number(submittedFilters.noticePeriodMax),
+          sort: submittedFilters.sort,
+          page: pageNumber,
+          size: 25,
+        };
+        const data = await employerCandidatePoolApi.search(
+          engagementId,
+          params,
+        );
+        setResults(Array.isArray(data?.content) ? data.content : []);
+        setPage(data?.number ?? pageNumber);
+        setTotalPages(data?.totalPages ?? 0);
+        setTotalElements(data?.totalElements ?? 0);
+        setSearched(true);
+      } catch (err) {
+        setResults([]);
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.error ||
+            "Unable to search the Candidate Pool. Check the API response and try again.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [engagementId, filters],
+  );
+
+  useEffect(() => {
+    runSearch(0);
+  }, [engagementId]);
+
+  const updateFilter = (field) => (event) =>
+    setFilters((current) => ({ ...current, [field]: event.target.value }));
+  const submitSearch = (event) => {
+    event.preventDefault();
+    runSearch(0, filters);
+  };
+
+  return (
+    <Stack spacing={5}>
+      <Box>
+        <Heading size="sm" color="brand.500">
+          Search candidates
+        </Heading>
+        <Text mt={1} fontSize="sm" color="taupe.600">
+          Only published profiles are returned. Private profiles keep candidate
+          names and resume access hidden.
+        </Text>
+      </Box>
+      <Box
+        as="form"
+        onSubmit={submitSearch}
+        bg="cream.50"
+        border="1px solid"
+        borderColor="cream.300"
+        borderRadius="5px"
+        p={4}
+      >
+        <Stack spacing={4}>
+          <SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+            <FormControl>
+              <FormLabel fontSize="sm">Keywords</FormLabel>
+              <Input
+                bg="white"
+                value={filters.q}
+                onChange={updateFilter("q")}
+                placeholder="Skills, experience, education…"
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="sm">Location</FormLabel>
+              <Input
+                bg="white"
+                value={filters.location}
+                onChange={updateFilter("location")}
+                placeholder="e.g. Bengaluru"
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="sm">Desired role</FormLabel>
+              <Input
+                bg="white"
+                value={filters.desiredTitle}
+                onChange={updateFilter("desiredTitle")}
+                placeholder="e.g. Java Developer"
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="sm">Maximum notice period (days)</FormLabel>
+              <Input
+                bg="white"
+                type="number"
+                min="0"
+                value={filters.noticePeriodMax}
+                onChange={updateFilter("noticePeriodMax")}
+                placeholder="Any"
+              />
+            </FormControl>
+          </SimpleGrid>
+          <HStack justify="space-between" flexWrap="wrap">
+            <FormControl maxW={{ base: "100%", md: "220px" }}>
+              <FormLabel fontSize="sm">Sort by</FormLabel>
+              <Select
+                bg="white"
+                value={filters.sort}
+                onChange={updateFilter("sort")}
+              >
+                <option value="NEWEST">Recently published</option>
+                <option value="NOTICE_PERIOD">Notice period</option>
+              </Select>
+            </FormControl>
+            <Button
+              type="submit"
+              leftIcon={<UsersRound size={15} />}
+              isLoading={loading}
+              alignSelf="end"
+            >
+              Search candidates
+            </Button>
+          </HStack>
+        </Stack>
+      </Box>
+
+      {error && (
+        <Alert status="error" borderRadius="4px">
+          <AlertIcon />
+          <Box flex="1">{error}</Box>
+          <Button size="sm" variant="outline" onClick={() => runSearch(page)}>
+            Retry
+          </Button>
+        </Alert>
+      )}
+      {loading ? (
+        <HStack py={6}>
+          <Spinner size="sm" />
+          <Text fontSize="sm" color="taupe.600">
+            Searching published profiles…
+          </Text>
+        </HStack>
+      ) : (
+        <>
+          <HStack justify="space-between" flexWrap="wrap">
+            <Text fontSize="sm" color="taupe.600">
+              {searched
+                ? `${totalElements} candidate${totalElements === 1 ? "" : "s"} found`
+                : "Enter search criteria to begin."}
+            </Text>
+            <Button
+              size="xs"
+              variant="outline"
+              leftIcon={<RefreshCw size={13} />}
+              onClick={() => runSearch(0)}
+            >
+              Refresh
+            </Button>
+          </HStack>
+          {results.length === 0 ? (
+            <Box
+              py={8}
+              textAlign="center"
+              border="1px dashed"
+              borderColor="cream.400"
+              borderRadius="5px"
+            >
+              <Text color="taupe.600" fontSize="sm">
+                No published candidate profiles matched your search.
+              </Text>
+              <Text mt={1} color="taupe.500" fontSize="xs">
+                Try broader keywords or remove one of the filters.
+              </Text>
+            </Box>
+          ) : (
+            <Stack spacing={3}>
+              {results.map((candidate, index) => (
+                <Box
+                  key={candidate.candidateReference || index}
+                  border="1px solid"
+                  borderColor="cream.300"
+                  borderRadius="5px"
+                  p={4}
+                >
+                  <HStack justify="space-between" align="start" spacing={3}>
+                    <Box minW="0">
+                      <Heading size="sm" color="brand.500">
+                        {candidate.fullName ||
+                          candidate.candidateReference ||
+                          "Private candidate"}
+                      </Heading>
+                      <Text mt={1} fontSize="sm" color="taupe.600">
+                        {candidate.desiredTitle || "Role not specified"}
+                        {candidate.functionalArea
+                          ? ` · ${candidate.functionalArea}`
+                          : ""}
+                      </Text>
+                      <Text mt={1} fontSize="xs" color="taupe.500">
+                        {[candidate.city, candidate.stateCountry]
+                          .filter(Boolean)
+                          .join(", ") || "Location not specified"}
+                      </Text>
+                    </Box>
+                    <Stack align="end" spacing={1}>
+                      <Badge
+                        colorScheme={
+                          candidate.visibilityMode === "OPEN" ? "green" : "blue"
+                        }
+                      >
+                        {candidate.visibilityMode === "OPEN"
+                          ? "Visible profile"
+                          : "Private profile"}
+                      </Badge>
+                      <Badge
+                        colorScheme={
+                          candidate.verificationLabel === "Verified"
+                            ? "green"
+                            : "gray"
+                        }
+                      >
+                        {candidate.verificationLabel || "Not yet verified"}
+                      </Badge>
+                    </Stack>
+                  </HStack>
+                  <Divider my={3} borderColor="cream.300" />
+                  <SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+                    <Box>
+                      <Text fontSize="xs" color="taupe.500">
+                        Notice period
+                      </Text>
+                      <Text fontSize="sm" color="charcoal.700">
+                        {candidate.noticePeriod == null
+                          ? "Not specified"
+                          : `${candidate.noticePeriod} days`}
+                      </Text>
+                    </Box>
+                    <Box>
+                      <Text fontSize="xs" color="taupe.500">
+                        Availability
+                      </Text>
+                      <Text fontSize="sm" color="charcoal.700">
+                        {candidate.readyFromDate || "Not specified"}
+                      </Text>
+                    </Box>
+                    <Box>
+                      <Text fontSize="xs" color="taupe.500">
+                        Skills
+                      </Text>
+                      <Text fontSize="sm" color="charcoal.700">
+                        {candidate.skills?.length
+                          ? candidate.skills.join(", ")
+                          : "Not listed"}
+                      </Text>
+                    </Box>
+                    <Box>
+                      <Text fontSize="xs" color="taupe.500">
+                        Resume
+                      </Text>
+                      <Text fontSize="sm" color="charcoal.700">
+                        {candidate.resumeAvailable
+                          ? "Available (access not enabled yet)"
+                          : "Not available to employer"}
+                      </Text>
+                    </Box>
+                  </SimpleGrid>
+                  {candidate.experience?.length > 0 && (
+                    <Box mt={3}>
+                      <Text fontSize="xs" color="taupe.500" mb={1}>
+                        Experience
+                      </Text>
+                      <Stack spacing={2}>
+                        {candidate.experience.map((item, i) => (
+                          <Box key={i}>
+                            <Text
+                              fontSize="sm"
+                              fontWeight="600"
+                              color="charcoal.700"
+                            >
+                              {item.jobTitle || "Role"}
+                            </Text>
+                            <Text fontSize="xs" color="taupe.600">
+                              {[item.startDate, item.endDate]
+                                .filter(Boolean)
+                                .join(" – ")}
+                            </Text>
+                            {item.description && (
+                              <Text
+                                fontSize="xs"
+                                color="taupe.600"
+                                noOfLines={2}
+                              >
+                                {item.description}
+                              </Text>
+                            )}
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  )}
+                  {candidate.education?.length > 0 && (
+                    <Box mt={3}>
+                      <Text fontSize="xs" color="taupe.500" mb={1}>
+                        Education
+                      </Text>
+                      <Text fontSize="sm" color="charcoal.700">
+                        {candidate.education
+                          .map((item) =>
+                            [item.degree, item.fieldOfStudy, item.yearOfPassing]
+                              .filter(Boolean)
+                              .join(" · "),
+                          )
+                          .join(" | ")}
+                      </Text>
+                    </Box>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          )}
+          {totalPages > 1 && (
+            <HStack justify="flex-end">
+              <Button
+                size="sm"
+                variant="outline"
+                isDisabled={page <= 0}
+                onClick={() => runSearch(page - 1)}
+              >
+                Previous
+              </Button>
+              <Text fontSize="xs" color="taupe.600">
+                Page {page + 1} of {totalPages}
+              </Text>
+              <Button
+                size="sm"
+                variant="outline"
+                isDisabled={page + 1 >= totalPages}
+                onClick={() => runSearch(page + 1)}
+              >
+                Next
+              </Button>
+            </HStack>
+          )}
+        </>
+      )}
+    </Stack>
   );
 }
