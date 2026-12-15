@@ -1,7 +1,8 @@
 package org.wilsonks.backend.employer.dto;
 
 import org.wilsonks.backend.domain.enums.WorkAuthorization;
-import org.wilsonks.backend.employer.domain.enums.EmployerCareerStage;
+import org.wilsonks.backend.domain.enums.CareerStage;
+import org.wilsonks.backend.domain.enums.BehaviorTag;
 import org.wilsonks.backend.employer.domain.enums.EmployerJobStatus;
 import org.wilsonks.backend.employer.domain.enums.EmployerWorkMode;
 
@@ -42,9 +43,9 @@ public record EmployerJobResponse(
 
         List<String> mustHaveSkillNames,
 
-        List<String> requiredBehaviors,
+        List<BehaviorTag> requiredBehaviors,
 
-        EmployerCareerStage requiredCareerStage,
+        CareerStage requiredCareerStage,
 
         WorkAuthorization requiredWorkAuthorization,
 

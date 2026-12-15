@@ -1,38 +1,39 @@
 import React from "react";
 import { Box, Button, Flex, Text, Stack } from "@chakra-ui/react";
 
-/* =============================================================
-   CAREER PREFERENCES CARD
-
-   Presentation-only component.
-
-   Parent owns:
-   - Career preferences API
-   - Drawer state
-   - Save operation
-
-   Props:
-   - candidate
-   - onEdit
-============================================================= */
-
+/**
+ * Career Direction summary card.
+ *
+ * Parent owns:
+ * - Career preferences API
+ * - Drawer state
+ * - Save operation
+ *
+ * Props:
+ * - candidate
+ * - onEdit
+ */
 export default function CareerPreferencesCard({ candidate, onEdit }) {
   const preferences = candidate?.careerPreferences;
 
+  const desiredFunctions = preferences?.desiredFunctionNames || [];
+  const behaviorTags = preferences?.behaviorTags || [];
   const industries = preferences?.desiredIndustries || [];
-
   const locations = preferences?.desiredLocations || [];
-
   const languages = preferences?.languages || [];
 
-  const hasPreferences =
-    Boolean(preferences?.desiredTitle) ||
-    locations.length > 0 ||
-    industries.length > 0 ||
-    languages.length > 0 ||
-    Boolean(preferences?.openToRemote) ||
-    Boolean(preferences?.readyFromDate) ||
-    Boolean(preferences?.workAuthorization);
+  const hasPreferences = Boolean(
+    desiredFunctions.length ||
+    preferences?.desiredCareerStage ||
+    behaviorTags.length ||
+    preferences?.desiredManagementPreference ||
+    industries.length ||
+    locations.length ||
+    preferences?.openToRemote ||
+    preferences?.readyFromDate ||
+    preferences?.workAuthorization ||
+    languages.length,
+  );
 
   return (
     <Box
@@ -43,10 +44,6 @@ export default function CareerPreferencesCard({ candidate, onEdit }) {
       p={{ base: 5, md: 6 }}
       boxShadow="0 5px 20px rgba(46, 42, 40, 0.035)"
     >
-      {/* =========================================================
-          HEADER
-      ========================================================== */}
-
       <Flex justify="space-between" align="flex-start" gap={4}>
         <Box>
           <Text
@@ -84,10 +81,6 @@ export default function CareerPreferencesCard({ candidate, onEdit }) {
         </Button>
       </Flex>
 
-      {/* =========================================================
-          EMPTY STATE
-      ========================================================== */}
-
       {!hasPreferences ? (
         <Box
           mt={5}
@@ -102,7 +95,7 @@ export default function CareerPreferencesCard({ candidate, onEdit }) {
           </Text>
 
           <Text mt={1} fontSize="sm" color="taupe.600" lineHeight="1.6">
-            Add your target role, locations and work preferences.
+            Add your target functions, career stage and work preferences.
           </Text>
 
           <Button
@@ -116,23 +109,43 @@ export default function CareerPreferencesCard({ candidate, onEdit }) {
           </Button>
         </Box>
       ) : (
-        /* =======================================================
-           PREFERENCES
-        ======================================================== */
-
         <Stack mt={6} spacing={5}>
-          <Preference label="Looking for" value={preferences?.desiredTitle} />
+          {desiredFunctions.length > 0 && (
+            <PreferenceTags
+              label="Functions of interest"
+              values={desiredFunctions}
+            />
+          )}
+
+          <Preference
+            label="Career stage"
+            value={formatCareerPreference(preferences?.desiredCareerStage)}
+          />
+
+          <Preference
+            label="Management preference"
+            value={formatCareerPreference(
+              preferences?.desiredManagementPreference,
+            )}
+          />
+
+          {behaviorTags.length > 0 && (
+            <PreferenceTags
+              label="Working style"
+              values={behaviorTags.map(formatCareerPreference)}
+            />
+          )}
 
           {industries.length > 0 && (
             <PreferenceTags label="Industries" values={industries} />
           )}
 
           {locations.length > 0 && (
-            <PreferenceTags label="Locations" values={locations} />
+            <PreferenceTags label="Preferred locations" values={locations} />
           )}
 
           <Preference
-            label="Work preference"
+            label="Work arrangement"
             value={formatCareerPreference(preferences?.openToRemote)}
           />
 
@@ -155,10 +168,6 @@ export default function CareerPreferencesCard({ candidate, onEdit }) {
   );
 }
 
-/* =============================================================
-   PREFERENCE ROW
-============================================================= */
-
 function Preference({ label, value }) {
   return (
     <Flex justify="space-between" align="flex-start" gap={5}>
@@ -177,10 +186,6 @@ function Preference({ label, value }) {
     </Flex>
   );
 }
-
-/* =============================================================
-   PREFERENCE TAGS
-============================================================= */
 
 function PreferenceTags({ label, values }) {
   return (
@@ -216,10 +221,6 @@ function PreferenceTags({ label, values }) {
     </Box>
   );
 }
-
-/* =============================================================
-   VALUE FORMATTER
-============================================================= */
 
 function formatCareerPreference(value) {
   if (!value) {

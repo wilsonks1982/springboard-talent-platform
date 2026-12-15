@@ -1,11 +1,14 @@
+
 package org.wilsonks.backend.config;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.wilsonks.backend.domain.FunctionTag;
 import org.wilsonks.backend.domain.IndustryTag;
 import org.wilsonks.backend.domain.SkillTag;
+import org.wilsonks.backend.repository.FunctionTagRepository;
 import org.wilsonks.backend.repository.IndustryTagRepository;
 import org.wilsonks.backend.repository.SkillTagRepository;
 
@@ -18,16 +21,17 @@ public class TaxonomySeeder {
     @Bean
     CommandLineRunner seedTaxonomy(
             IndustryTagRepository industryRepository,
-            SkillTagRepository skillRepository) {
+            SkillTagRepository skillRepository,
+            FunctionTagRepository functionRepository) {
 
         return args -> {
             seedIndustries(industryRepository);
             seedSkills(skillRepository);
+            seedFunctions(functionRepository);
         };
     }
 
-    private void seedIndustries(
-            IndustryTagRepository repository) {
+    private void seedIndustries(IndustryTagRepository repository) {
 
         if (repository.count() > 0) {
             return;
@@ -58,8 +62,7 @@ public class TaxonomySeeder {
         ));
     }
 
-    private void seedSkills(
-            SkillTagRepository repository) {
+    private void seedSkills(SkillTagRepository repository) {
 
         if (repository.count() > 0) {
             return;
@@ -103,13 +106,110 @@ public class TaxonomySeeder {
         ));
     }
 
+    private void seedFunctions(FunctionTagRepository repository) {
+
+        List<FunctionTag> functions = List.of(
+
+                // Engineering & Technology
+                function("Software Engineering", "SOFTWARE_ENGINEERING", 10),
+                function("IT Infrastructure", "IT_INFRASTRUCTURE", 20),
+                function("Cloud & DevOps", "CLOUD_DEVOPS", 30),
+                function("Data Engineering", "DATA_ENGINEERING", 40),
+                function("Data Science & Analytics", "DATA_SCIENCE_ANALYTICS", 50),
+                function("Cybersecurity", "CYBERSECURITY", 60),
+                function("QA & Testing", "QA_TESTING", 70),
+                function("Product Engineering", "PRODUCT_ENGINEERING", 80),
+
+                // Product & Design
+                function("Product Management", "PRODUCT_MANAGEMENT", 100),
+                function("UI/UX Design", "UI_UX_DESIGN", 110),
+                function("Business Analysis", "BUSINESS_ANALYSIS", 120),
+                function("Project Management", "PROJECT_MANAGEMENT", 130),
+                function("Program Management", "PROGRAM_MANAGEMENT", 140),
+
+                // Sales & Business Development
+                function("Sales", "SALES", 200),
+                function("Business Development", "BUSINESS_DEVELOPMENT", 210),
+                function("Account Management", "ACCOUNT_MANAGEMENT", 220),
+                function("Customer Success", "CUSTOMER_SUCCESS", 230),
+                function("Partnerships", "PARTNERSHIPS", 240),
+
+                // Marketing & Communications
+                function("Digital Marketing", "DIGITAL_MARKETING", 300),
+                function("Brand Management", "BRAND_MANAGEMENT", 310),
+                function("Content & Communications", "CONTENT_COMMUNICATIONS", 320),
+                function("Performance Marketing", "PERFORMANCE_MARKETING", 330),
+                function("Market Research", "MARKET_RESEARCH", 340),
+
+                // Finance & Accounting
+                function("Accounting", "ACCOUNTING", 400),
+                function("Finance", "FINANCE", 410),
+                function("Financial Planning & Analysis", "FINANCIAL_PLANNING_ANALYSIS", 420),
+                function("Taxation", "TAXATION", 430),
+                function("Audit & Compliance", "AUDIT_COMPLIANCE", 440),
+                function("Treasury", "TREASURY", 450),
+
+                // Human Resources
+                function("Human Resources", "HUMAN_RESOURCES", 500),
+                function("Talent Acquisition", "TALENT_ACQUISITION", 510),
+                function("Learning & Development", "LEARNING_DEVELOPMENT", 520),
+                function("HR Operations", "HR_OPERATIONS", 530),
+                function("Compensation & Benefits", "COMPENSATION_BENEFITS", 540),
+
+                // Operations & Supply Chain
+                function("Business Operations", "BUSINESS_OPERATIONS", 600),
+                function("Operations Management", "OPERATIONS_MANAGEMENT", 610),
+                function("Supply Chain", "SUPPLY_CHAIN", 620),
+                function("Procurement", "PROCUREMENT", 630),
+                function("Logistics", "LOGISTICS", 640),
+                function("Quality Management", "QUALITY_MANAGEMENT", 650),
+
+                // Customer & Support
+                function("Customer Support", "CUSTOMER_SUPPORT", 700),
+                function("Technical Support", "TECHNICAL_SUPPORT", 710),
+                function("Customer Experience", "CUSTOMER_EXPERIENCE", 720),
+
+                // Legal & Compliance
+                function("Legal", "LEGAL", 800),
+                function("Risk Management", "RISK_MANAGEMENT", 810),
+                function("Regulatory Compliance", "REGULATORY_COMPLIANCE", 820),
+
+                // Administration
+                function("Administration", "ADMINISTRATION", 900),
+                function("Office Management", "OFFICE_MANAGEMENT", 910),
+                function("Facilities Management", "FACILITIES_MANAGEMENT", 920),
+
+                // Strategy & Consulting
+                function("Strategy", "STRATEGY", 1000),
+                function("Management Consulting", "MANAGEMENT_CONSULTING", 1010),
+                function("Corporate Development", "CORPORATE_DEVELOPMENT", 1020),
+
+                // Healthcare
+                function("Clinical Operations", "CLINICAL_OPERATIONS", 1100),
+                function("Healthcare Administration", "HEALTHCARE_ADMINISTRATION", 1110),
+                function("Medical Services", "MEDICAL_SERVICES", 1120),
+
+                // Education
+                function("Teaching & Training", "TEACHING_TRAINING", 1200),
+                function("Academic Administration", "ACADEMIC_ADMINISTRATION", 1210),
+
+                // Other
+                function("Other / Generalist", "OTHER_GENERALIST", 9999)
+        );
+
+        for (FunctionTag tag : functions) {
+            if (repository.findByCode(tag.getCode()).isEmpty()) {
+                repository.save(tag);
+            }
+        }
+    }
+
     private IndustryTag industry(
             String name,
             String code,
             int displayOrder) {
 
         IndustryTag tag = new IndustryTag();
-
         tag.setName(name);
         tag.setCode(code);
         tag.setDisplayOrder(displayOrder);
@@ -124,7 +224,20 @@ public class TaxonomySeeder {
             int displayOrder) {
 
         SkillTag tag = new SkillTag();
+        tag.setName(name);
+        tag.setCode(code);
+        tag.setDisplayOrder(displayOrder);
+        tag.setActive(true);
 
+        return tag;
+    }
+
+    private FunctionTag function(
+            String name,
+            String code,
+            int displayOrder) {
+
+        FunctionTag tag = new FunctionTag();
         tag.setName(name);
         tag.setCode(code);
         tag.setDisplayOrder(displayOrder);

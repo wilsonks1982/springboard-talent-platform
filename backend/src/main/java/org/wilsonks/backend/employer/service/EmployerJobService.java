@@ -14,8 +14,6 @@ import org.wilsonks.backend.employer.domain.enums.*;
 import org.wilsonks.backend.employer.dto.EmployerJobRequest;
 import org.wilsonks.backend.employer.dto.EmployerJobResponse;
 import org.wilsonks.backend.employer.repository.*;
-import org.wilsonks.backend.domain.FunctionTag;
-import org.wilsonks.backend.domain.SkillTag;
 import org.wilsonks.backend.repository.FunctionTagRepository;
 import org.wilsonks.backend.repository.SkillTagRepository;
 

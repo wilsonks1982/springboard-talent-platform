@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from "react";
 
 import {
+  Alert,
+  AlertIcon,
   Box,
   Button,
+  Checkbox,
+  CheckboxGroup,
   Drawer,
   DrawerBody,
   DrawerCloseButton,
@@ -15,6 +19,7 @@ import {
   HStack,
   Input,
   Select,
+  SimpleGrid,
   Tag,
   TagCloseButton,
   TagLabel,
@@ -22,8 +27,17 @@ import {
   VStack,
 } from "@chakra-ui/react";
 
+import { taxonomyApi } from "../../../api/taxonomyApi";
+
+// --------------------------------------------------
+// Initial Form
+// --------------------------------------------------
+
 const EMPTY_FORM = {
-  desiredTitle: "",
+  desiredFunctionIds: [],
+  desiredCareerStage: "",
+  behaviorTags: [],
+  desiredManagementPreference: "",
   desiredIndustries: [],
   desiredLocations: [],
   openToRemote: "",
@@ -31,6 +45,40 @@ const EMPTY_FORM = {
   workAuthorization: "",
   languages: [],
 };
+
+// --------------------------------------------------
+// Dropdown Options
+// --------------------------------------------------
+
+const CAREER_STAGES = [
+  { value: "EARLY_CAREER", label: "Early career" },
+  { value: "MID_CAREER", label: "Mid career" },
+  { value: "SENIOR_MANAGEMENT", label: "Senior management" },
+  { value: "LEADERSHIP", label: "Leadership" },
+];
+
+const BEHAVIOR_TAGS = [
+  { value: "CLIENT_FACING", label: "Client-facing" },
+  { value: "PEOPLE_MANAGER", label: "People manager" },
+  {
+    value: "INDIVIDUAL_CONTRIBUTOR",
+    label: "Individual contributor",
+  },
+  {
+    value: "FAST_PACED_HIGH_PRESSURE",
+    label: "Fast-paced / high-pressure",
+  },
+  { value: "CROSS_FUNCTIONAL", label: "Cross-functional" },
+];
+
+const MANAGEMENT_PREFERENCES = [
+  { value: "MANAGEMENT", label: "People management" },
+  {
+    value: "INDIVIDUAL_CONTRIBUTOR",
+    label: "Individual contributor",
+  },
+  { value: "BOTH", label: "Open to both" },
+];
 
 const WORK_MODES = [
   { value: "REMOTE", label: "Remote" },
@@ -47,7 +95,11 @@ const WORK_AUTHORIZATIONS = [
   { value: "OTHER", label: "Other" },
 ];
 
-function TagInput({ label, values, onChange, placeholder }) {
+// --------------------------------------------------
+// Reusable Tag Input
+// --------------------------------------------------
+
+function TagInput({ label, values = [], onChange, placeholder }) {
   const [input, setInput] = useState("");
 
   function addValue() {
@@ -55,12 +107,14 @@ function TagInput({ label, values, onChange, placeholder }) {
 
     if (!value) return;
 
-    if (values.some((item) => item.toLowerCase() === value.toLowerCase())) {
-      setInput("");
-      return;
+    const alreadyExists = values.some(
+      (item) => item.toLowerCase() === value.toLowerCase(),
+    );
+
+    if (!alreadyExists) {
+      onChange([...values, value]);
     }
 
-    onChange([...values, value]);
     setInput("");
   }
 
@@ -73,10 +127,6 @@ function TagInput({ label, values, onChange, placeholder }) {
     if (event.key === "Backspace" && !input && values.length > 0) {
       onChange(values.slice(0, -1));
     }
-  }
-
-  function removeValue(value) {
-    onChange(values.filter((item) => item !== value));
   }
 
   return (
@@ -94,15 +144,26 @@ function TagInput({ label, values, onChange, placeholder }) {
           boxShadow: "0 0 0 1px var(--chakra-colors-purple-400)",
         }}
       >
-        <HStack spacing={2} flexWrap="wrap" mb={values.length ? 2 : 0}>
-          {values.map((value) => (
-            <Tag key={value} size="md" borderRadius="full" colorScheme="purple">
-              <TagLabel>{value}</TagLabel>
+        {values.length > 0 && (
+          <HStack spacing={2} flexWrap="wrap" mb={2}>
+            {values.map((value) => (
+              <Tag
+                key={value}
+                size="md"
+                borderRadius="full"
+                colorScheme="purple"
+              >
+                <TagLabel>{value}</TagLabel>
 
-              <TagCloseButton onClick={() => removeValue(value)} />
-            </Tag>
-          ))}
-        </HStack>
+                <TagCloseButton
+                  onClick={() =>
+                    onChange(values.filter((item) => item !== value))
+                  }
+                />
+              </Tag>
+            ))}
+          </HStack>
+        )}
 
         <Input
           variant="unstyled"
@@ -121,6 +182,10 @@ function TagInput({ label, values, onChange, placeholder }) {
   );
 }
 
+// --------------------------------------------------
+// Career Preferences Drawer
+// --------------------------------------------------
+
 export default function CareerPreferencesDrawer({
   isOpen,
   onClose,
@@ -128,27 +193,83 @@ export default function CareerPreferencesDrawer({
   onSave,
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
+
+  const [functions, setFunctions] = useState([]);
+  const [loadingFunctions, setLoadingFunctions] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  // --------------------------------------------------
+  // Load Taxonomy and Existing Preferences
+  // --------------------------------------------------
+
   useEffect(() => {
-    if (!isOpen) {
-      return;
+    if (!isOpen) return;
+
+    let active = true;
+
+    async function loadFunctions() {
+      try {
+        setLoadingFunctions(true);
+
+        const availableFunctions = await taxonomyApi.getFunctions();
+
+        if (active) {
+          setFunctions(availableFunctions || []);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err?.response?.data?.message ||
+              "Unable to load career function options.",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoadingFunctions(false);
+        }
+      }
     }
 
     setForm({
-      desiredTitle: preferences?.desiredTitle || "",
+      ...EMPTY_FORM,
+
+      desiredFunctionIds: [...(preferences?.desiredFunctionIds || [])],
+
+      desiredCareerStage: preferences?.desiredCareerStage || "",
+
+      behaviorTags: [...(preferences?.behaviorTags || [])],
+
+      desiredManagementPreference:
+        preferences?.desiredManagementPreference || "",
+
       desiredIndustries: [...(preferences?.desiredIndustries || [])],
+
       desiredLocations: [...(preferences?.desiredLocations || [])],
+
       openToRemote: preferences?.openToRemote || "",
+
       readyFromDate: preferences?.readyFromDate || "",
+
       workAuthorization: preferences?.workAuthorization || "",
+
       languages: [...(preferences?.languages || [])],
     });
 
     setError("");
     setSaving(false);
+
+    loadFunctions();
+
+    return () => {
+      active = false;
+    };
   }, [isOpen, preferences]);
+
+  // --------------------------------------------------
+  // Update Form Fields
+  // --------------------------------------------------
 
   function updateField(name, value) {
     setForm((current) => ({
@@ -157,13 +278,16 @@ export default function CareerPreferencesDrawer({
     }));
   }
 
+  // --------------------------------------------------
+  // Submit Career Preferences
+  // --------------------------------------------------
+
   async function handleSubmit(event) {
     event.preventDefault();
-
     setError("");
 
-    if (!form.desiredTitle.trim()) {
-      setError("Desired title is required.");
+    if (!form.desiredFunctionIds.length) {
+      setError("Select at least one function you want to work in.");
       return;
     }
 
@@ -185,8 +309,14 @@ export default function CareerPreferencesDrawer({
     try {
       setSaving(true);
 
-      await onSave({
-        desiredTitle: form.desiredTitle.trim(),
+      const payload = {
+        desiredFunctionIds: form.desiredFunctionIds,
+
+        desiredCareerStage: form.desiredCareerStage || null,
+
+        behaviorTags: form.behaviorTags,
+
+        desiredManagementPreference: form.desiredManagementPreference || null,
 
         desiredIndustries: form.desiredIndustries,
 
@@ -199,7 +329,9 @@ export default function CareerPreferencesDrawer({
         workAuthorization: form.workAuthorization,
 
         languages: form.languages,
-      });
+      };
+
+      await onSave(payload);
 
       onClose();
     } catch (err) {
@@ -210,6 +342,10 @@ export default function CareerPreferencesDrawer({
       setSaving(false);
     }
   }
+
+  // --------------------------------------------------
+  // Render
+  // --------------------------------------------------
 
   return (
     <Drawer
@@ -222,12 +358,14 @@ export default function CareerPreferencesDrawer({
 
       <DrawerContent display="flex" flexDirection="column" overflow="hidden">
         <DrawerCloseButton />
+
         <DrawerHeader borderBottom="1px solid" borderColor="gray.100">
-          Career Preferences
+          Career Direction
           <Text fontSize="sm" fontWeight="400" color="gray.500" mt={1}>
-            Tell us what you're looking for next.
+            Tell us the kind of work and career path you want next.
           </Text>
         </DrawerHeader>
+
         <form
           onSubmit={handleSubmit}
           style={{
@@ -239,32 +377,136 @@ export default function CareerPreferencesDrawer({
         >
           <DrawerBody flex="1" minHeight={0} overflowY="auto">
             <VStack align="stretch" spacing={6}>
+              {/* Error Message */}
+
               {error && (
-                <Box
-                  bg="red.50"
-                  border="1px solid"
-                  borderColor="red.100"
-                  borderRadius="lg"
-                  px={4}
-                  py={3}
-                >
-                  <Text fontSize="sm" color="red.600">
-                    {error}
-                  </Text>
-                </Box>
+                <Alert status="error" borderRadius="lg">
+                  <AlertIcon />
+                  {error}
+                </Alert>
               )}
 
-              <FormControl isRequired>
-                <FormLabel>Career Objectives</FormLabel>
+              {/* 1. Desired Functions */}
 
-                <Input
-                  value={form.desiredTitle}
-                  onChange={(event) =>
-                    updateField("desiredTitle", event.target.value)
-                  }
-                  placeholder="Share your career aspirations, e.g. becoming a team lead"
-                />
+              <FormControl>
+                <FormLabel>
+                  Functions you want to work in{" "}
+                  <Text as="span" color="red.500">
+                    *
+                  </Text>
+                </FormLabel>
+
+                {loadingFunctions ? (
+                  <Text fontSize="sm" color="gray.500">
+                    Loading functions...
+                  </Text>
+                ) : functions.length === 0 ? (
+                  <Text fontSize="sm" color="gray.500">
+                    No function options are currently available.
+                  </Text>
+                ) : (
+                  <Box
+                    border="1px solid"
+                    borderColor="gray.200"
+                    borderRadius="lg"
+                    p={3}
+                    maxH="260px"
+                    overflowY="auto"
+                  >
+                    <CheckboxGroup
+                      value={form.desiredFunctionIds}
+                      onChange={(values) =>
+                        updateField("desiredFunctionIds", values)
+                      }
+                    >
+                      <VStack align="stretch" spacing={2}>
+                        {functions.map((item) => (
+                          <Checkbox
+                            key={item.id}
+                            value={item.id}
+                            colorScheme="purple"
+                          >
+                            <Text fontSize="sm">{item.name}</Text>
+                          </Checkbox>
+                        ))}
+                      </VStack>
+                    </CheckboxGroup>
+                  </Box>
+                )}
+
+                <Text fontSize="xs" color="gray.500" mt={2}>
+                  Select one or more functions. These describe your career
+                  interests, not your past experience.
+                </Text>
               </FormControl>
+
+              {/* 2. Desired Career Stage */}
+
+              <FormControl>
+                <FormLabel>Career stage you're targeting</FormLabel>
+
+                <Select
+                  value={form.desiredCareerStage}
+                  onChange={(event) =>
+                    updateField("desiredCareerStage", event.target.value)
+                  }
+                  placeholder="Select career stage"
+                >
+                  {CAREER_STAGES.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* 3. Behavior Tags */}
+
+              <FormControl>
+                <FormLabel>How would you describe your work style?</FormLabel>
+
+                <CheckboxGroup
+                  value={form.behaviorTags}
+                  onChange={(values) => updateField("behaviorTags", values)}
+                >
+                  <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
+                    {BEHAVIOR_TAGS.map((option) => (
+                      <Checkbox
+                        key={option.value}
+                        value={option.value}
+                        colorScheme="purple"
+                      >
+                        <Text fontSize="sm">{option.label}</Text>
+                      </Checkbox>
+                    ))}
+                  </SimpleGrid>
+                </CheckboxGroup>
+              </FormControl>
+
+              {/* 4. Management Preference */}
+
+              <FormControl>
+                <FormLabel>Management preference</FormLabel>
+
+                <Select
+                  value={form.desiredManagementPreference}
+                  onChange={(event) =>
+                    updateField(
+                      "desiredManagementPreference",
+                      event.target.value,
+                    )
+                  }
+                  placeholder="Select preference"
+                >
+                  {MANAGEMENT_PREFERENCES.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* 5. Desired Industries */}
 
               <TagInput
                 label="Desired industries"
@@ -273,12 +515,16 @@ export default function CareerPreferencesDrawer({
                 placeholder="e.g. FinTech"
               />
 
+              {/* 6. Desired Locations */}
+
               <TagInput
                 label="Desired locations"
                 values={form.desiredLocations}
                 onChange={(values) => updateField("desiredLocations", values)}
                 placeholder="e.g. Bengaluru"
               />
+
+              {/* 7. Work Arrangement */}
 
               <FormControl isRequired>
                 <FormLabel>Work arrangement</FormLabel>
@@ -298,6 +544,8 @@ export default function CareerPreferencesDrawer({
                 </Select>
               </FormControl>
 
+              {/* 8. Availability Date */}
+
               <FormControl>
                 <FormLabel>Available from</FormLabel>
 
@@ -313,6 +561,8 @@ export default function CareerPreferencesDrawer({
                   Select the date you can start a new role.
                 </Text>
               </FormControl>
+
+              {/* 9. Work Authorization */}
 
               <FormControl isRequired>
                 <FormLabel>Work authorization</FormLabel>
@@ -332,6 +582,8 @@ export default function CareerPreferencesDrawer({
                 </Select>
               </FormControl>
 
+              {/* 10. Languages */}
+
               <TagInput
                 label="Languages"
                 values={form.languages}
@@ -340,6 +592,8 @@ export default function CareerPreferencesDrawer({
               />
             </VStack>
           </DrawerBody>
+
+          {/* Footer */}
 
           <DrawerFooter
             borderTop="1px solid"
@@ -357,8 +611,9 @@ export default function CareerPreferencesDrawer({
               colorScheme="purple"
               isLoading={saving}
               loadingText="Saving"
+              isDisabled={loadingFunctions || functions.length === 0}
             >
-              Save preferences
+              Save career direction
             </Button>
           </DrawerFooter>
         </form>

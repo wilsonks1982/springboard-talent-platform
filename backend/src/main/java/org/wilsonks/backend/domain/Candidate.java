@@ -11,9 +11,7 @@ import org.wilsonks.backend.domain.enums.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 /*
  * For a shared-primary-key entity like Candidate, implementing
@@ -118,6 +116,36 @@ public class Candidate implements Persistable<UUID> {
 
     @Column(name = "desired_title")
     private String desiredTitle;
+
+    // Career Direction
+    @ManyToMany
+    @JoinTable(
+            name = "candidate_desired_functions",
+            joinColumns = @JoinColumn(name = "candidate_user_id"),
+            inverseJoinColumns = @JoinColumn(name = "function_tag_id"),
+            uniqueConstraints = @UniqueConstraint(
+                    name = "uk_candidate_desired_function",
+                    columnNames = {"candidate_user_id", "function_tag_id"}
+            )
+    )
+    private Set<FunctionTag> desiredFunctions = new HashSet<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "desired_career_stage", length = 30)
+    private CareerStage desiredCareerStage;
+
+    @ElementCollection
+    @CollectionTable(
+            name = "candidate_behavior_tags",
+            joinColumns = @JoinColumn(name = "candidate_user_id")
+    )
+    @Enumerated(EnumType.STRING)
+    @Column(name = "behavior_tag", length = 100)
+    private Set<BehaviorTag> behaviorTags = new HashSet<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "desired_management_preference", length = 30)
+    private ManagementPreference desiredManagementPreference;
 
     @ElementCollection
     @CollectionTable(

@@ -14,7 +14,8 @@ import org.wilsonks.backend.domain.FunctionTag;
 import org.wilsonks.backend.domain.SkillTag;
 import org.wilsonks.backend.domain.enums.WorkAuthorization;
 
-import org.wilsonks.backend.employer.domain.enums.EmployerCareerStage;
+import org.wilsonks.backend.domain.enums.CareerStage;
+import org.wilsonks.backend.domain.enums.BehaviorTag;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -105,12 +106,13 @@ public class EmployerJob {
             name = "employer_job_required_behaviors",
             joinColumns = @JoinColumn(name = "job_id")
     )
+    @Enumerated(EnumType.STRING)
     @Column(name = "behavior_tag", length = 100)
-    private List<String> requiredBehaviors = new ArrayList<>();
+    private List<BehaviorTag> requiredBehaviors = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     @Column(name = "required_career_stage", length = 30)
-    private EmployerCareerStage requiredCareerStage;
+    private CareerStage requiredCareerStage;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "required_work_authorization", length = 30)

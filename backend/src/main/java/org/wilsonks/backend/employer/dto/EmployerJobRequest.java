@@ -6,7 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.wilsonks.backend.domain.enums.WorkAuthorization;
-import org.wilsonks.backend.employer.domain.enums.EmployerCareerStage;
+import org.wilsonks.backend.domain.enums.CareerStage;
+import org.wilsonks.backend.domain.enums.BehaviorTag;
 import org.wilsonks.backend.employer.domain.enums.EmployerWorkMode;
 
 import java.math.BigDecimal;
@@ -46,9 +47,9 @@ public record EmployerJobRequest(
 
         List<UUID> mustHaveSkillIds,
 
-        List<String> requiredBehaviors,
+        List<BehaviorTag> requiredBehaviors,
 
-        EmployerCareerStage requiredCareerStage,
+        CareerStage requiredCareerStage,
 
         WorkAuthorization requiredWorkAuthorization
 

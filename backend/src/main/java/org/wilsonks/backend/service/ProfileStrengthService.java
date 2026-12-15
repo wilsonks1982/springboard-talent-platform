@@ -128,9 +128,13 @@ public class ProfileStrengthService {
         }
     }
 
+
     private boolean isCareerDirectionComplete(Candidate candidate) {
 
-        return hasText(candidate.getDesiredTitle())
+        return candidate.getDesiredFunctions() != null
+                && !candidate.getDesiredFunctions().isEmpty()
+                && candidate.getDesiredLocations() != null
+                && !candidate.getDesiredLocations().isEmpty()
                 && candidate.getOpenToRemote() != null
                 && candidate.getWorkAuthorization() != null;
     }

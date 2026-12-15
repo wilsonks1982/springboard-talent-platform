@@ -1,3 +1,4 @@
+
 package org.wilsonks.backend.service;
 
 import lombok.RequiredArgsConstructor;
@@ -5,11 +6,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.wilsonks.backend.domain.Candidate;
+import org.wilsonks.backend.domain.FunctionTag;
 import org.wilsonks.backend.dto.requests.CandidateCareerPreferencesRequest;
 import org.wilsonks.backend.repository.CandidatesRepository;
+import org.wilsonks.backend.repository.FunctionTagRepository;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -19,6 +24,7 @@ import java.util.UUID;
 public class CandidateCareerPreferencesService {
 
     private final CandidatesRepository candidatesRepository;
+    private final FunctionTagRepository functionTagRepository;
 
     @Transactional(readOnly = true)
     public Candidate getCandidate(UUID userId) {
@@ -34,9 +40,14 @@ public class CandidateCareerPreferencesService {
 
         return candidate;
     }
-    public Candidate update(UUID userId, CandidateCareerPreferencesRequest request) {
 
-        Candidate candidate = candidatesRepository.findByUserUserId(userId);
+    public Candidate update(
+            UUID userId,
+            CandidateCareerPreferencesRequest request
+    ) {
+
+        Candidate candidate =
+                candidatesRepository.findByUserUserId(userId);
 
         if (candidate == null) {
             throw new IllegalArgumentException(
@@ -44,27 +55,95 @@ public class CandidateCareerPreferencesService {
             );
         }
 
-        candidate.setDesiredTitle(request.desiredTitle().trim());
+        // Career direction: desired functions
+        candidate.setDesiredFunctions(
+                resolveDesiredFunctions(request.desiredFunctionIds())
+        );
 
-        candidate.setDesiredIndustries(clean(request.desiredIndustries()));
+        // Career direction: desired career stage
+        candidate.setDesiredCareerStage(
+                request.desiredCareerStage()
+        );
 
-        candidate.setDesiredLocations(clean(request.desiredLocations()));
+        // Candidate-declared behavior tags
+        candidate.setBehaviorTags(
+                request.behaviorTags() == null
+                        ? new HashSet<>()
+                        : new HashSet<>(request.behaviorTags())
+        );
+
+        // Career direction: management preference
+        candidate.setDesiredManagementPreference(
+                request.desiredManagementPreference()
+        );
+
+        // Existing career preferences
+        // Preserve the legacy desired title unless a non-blank value is supplied.
+        if (request.desiredTitle() != null
+                && !request.desiredTitle().isBlank()) {
+            candidate.setDesiredTitle(request.desiredTitle().trim());
+        }
+
+        candidate.setDesiredIndustries(
+                clean(request.desiredIndustries())
+        );
+
+        candidate.setDesiredLocations(
+                clean(request.desiredLocations())
+        );
 
         candidate.setOpenToRemote(request.openToRemote());
 
         candidate.setReadyFromDate(request.readyFromDate());
 
-        candidate.setWorkAuthorization(request.workAuthorization());
+        candidate.setWorkAuthorization(
+                request.workAuthorization()
+        );
 
-        candidate.setLanguages(clean(request.languages()));
+        candidate.setLanguages(
+                clean(request.languages())
+        );
 
-        Candidate updatedCandidate = candidatesRepository.save(candidate);
+        Candidate updatedCandidate =
+                candidatesRepository.save(candidate);
+
         candidatesRepository.flush();
 
-
         return updatedCandidate;
+    }
 
+    private Set<FunctionTag> resolveDesiredFunctions(
+            List<UUID> functionIds
+    ) {
 
+        if (functionIds == null || functionIds.isEmpty()) {
+            return new HashSet<>();
+        }
+
+        if (functionIds.stream().anyMatch(id -> id == null)) {
+            throw new IllegalArgumentException(
+                    "Function tag IDs cannot contain null values."
+            );
+        }
+
+        Set<UUID> requestedIds = new HashSet<>(functionIds);
+
+        List<FunctionTag> functions =
+                functionTagRepository.findAllById(requestedIds);
+
+        if (functions.size() != requestedIds.size()) {
+            throw new IllegalArgumentException(
+                    "One or more selected function tags were not found."
+            );
+        }
+
+        if (functions.stream().anyMatch(function -> !function.isActive())) {
+            throw new IllegalArgumentException(
+                    "One or more selected function tags are inactive."
+            );
+        }
+
+        return new HashSet<>(functions);
     }
 
     private List<String> clean(List<String> values) {
@@ -76,6 +155,7 @@ public class CandidateCareerPreferencesService {
         List<String> cleaned = new ArrayList<>();
 
         for (String value : values) {
+
             if (value == null) {
                 continue;
             }
